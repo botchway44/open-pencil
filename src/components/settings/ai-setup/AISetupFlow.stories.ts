@@ -42,7 +42,13 @@ const freshInstall: AIModelSettings = {
       capabilities: ['tools']
     }
   ],
-  assignments: { design: 'model-default', review: 'design', fast: 'design', vision: null }
+  assignments: {
+    design: 'model-default',
+    plan: null,
+    review: 'design',
+    fast: 'design',
+    vision: null
+  }
 }
 
 const meta = {

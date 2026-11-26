@@ -65,6 +65,9 @@ const modes = computed(() => [
       <PromptTemplateSection prompt="review" :heading="ai.modelRoleReview">
         <template #description>{{ ai.promptReviewDescription }}</template>
       </PromptTemplateSection>
+      <PromptTemplateSection prompt="plan" :heading="ai.modelRolePlan">
+        <template #description>{{ ai.promptPlanDescription }}</template>
+      </PromptTemplateSection>
       <PromptTemplateSection prompt="title" :heading="ai.promptTitle">
         <template #description>{{ ai.promptTitleDescription }}</template>
       </PromptTemplateSection>

@@ -99,10 +99,19 @@ export function appendSkillContext(text: string, skill: InvokedSkill | null): st
 }
 
 /** Each note the chat adds to a request for the model only starts with one of these. */
+export const PLAN_CONTEXT_MARKER =
+  '\n\n[Plan from the planning model — follow it step by step; where a step does not fit the document, adapt it and say so]\n'
+
+/** The request with the planning model's plan after it, which the transcript never shows. */
+export function appendPlan(text: string, plan: string | null): string {
+  return plan ? `${text}${PLAN_CONTEXT_MARKER}${plan}` : text
+}
+
 const MODEL_NOTE_MARKERS = [
   REFERENCED_NODE_CONTEXT_MARKER,
   UNDONE_CALLS_CONTEXT_MARKER,
-  SKILL_CONTEXT_MARKER
+  SKILL_CONTEXT_MARKER,
+  PLAN_CONTEXT_MARKER
 ]
 
 /** What the person wrote, without the notes the chat added for the model after it. */

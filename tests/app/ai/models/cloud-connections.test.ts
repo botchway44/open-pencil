@@ -40,7 +40,7 @@ function settingsFixture(): AIModelSettings {
         capabilities: ['tools']
       }
     ],
-    assignments: { design: 'model-design', review: 'design', fast: null, vision: null }
+    assignments: { design: 'model-design', plan: null, review: 'design', fast: null, vision: null }
   }
 }
 

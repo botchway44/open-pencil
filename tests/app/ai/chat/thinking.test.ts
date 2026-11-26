@@ -46,7 +46,13 @@ function settings(): AIModelSettings {
       }
     ],
     models: [profile('model-opus', 'opus'), profile('model-haiku', 'haiku')],
-    assignments: { design: 'model-opus', review: 'design', fast: 'design', vision: null }
+    assignments: {
+      design: 'model-opus',
+      plan: null,
+      review: 'design',
+      fast: 'design',
+      vision: null
+    }
   }
 }
 

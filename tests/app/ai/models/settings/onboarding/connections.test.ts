@@ -41,7 +41,7 @@ beforeEach(() => {
         capabilities: ['tools']
       }
     ],
-    assignments: { design: 'model-proxy', review: null, fast: null, vision: null }
+    assignments: { design: 'model-proxy', plan: null, review: null, fast: null, vision: null }
   })
 })
 

@@ -8,6 +8,7 @@ export function useModelRoleLabels() {
   return (role: AIModelRole): { label: string; description: string } => {
     const roles = {
       design: [ai.value.modelRoleDesign, ai.value.modelRoleDesignDescription],
+      plan: [ai.value.modelRolePlan, ai.value.modelRolePlanDescription],
       review: [ai.value.modelRoleReview, ai.value.modelRoleReviewDescription],
       fast: [ai.value.modelRoleFast, ai.value.modelRoleFastDescription],
       vision: [ai.value.modelRoleVision, ai.value.modelRoleVisionDescription]

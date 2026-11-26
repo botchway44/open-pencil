@@ -27,7 +27,10 @@ export type RoleModelChoice = { modelID: string; name: string; capabilities: AIM
  */
 export function setUpRoleModels(
   providerID: AIProviderID,
-  roles: { design: RoleModelChoice } & Record<OptionalAIModelRole, RoleModelChoice | null>,
+  roles: { design: RoleModelChoice } & Record<
+    Exclude<OptionalAIModelRole, 'plan'>,
+    RoleModelChoice | null
+  >,
   cloudWorkspaceId?: string
 ): void {
   const connectionId = createConnectionId()
@@ -57,6 +60,8 @@ export function setUpRoleModels(
   // Assigning the roles makes their profiles, so the list is read once they are.
   const assignments: AIModelAssignments = {
     design: design.id,
+    // Setup never turns planning on: it costs a request of its own, so the person chooses it.
+    plan: null,
     review: assign(roles.review),
     // Fast tasks run only with a model of their own, so they take the design profile itself.
     fast: roles.fast ? profileFor(roles.fast).id : null,
