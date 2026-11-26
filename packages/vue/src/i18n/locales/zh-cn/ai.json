@@ -217,6 +217,8 @@
   "customModel": "自定义模型…",
   "customModelGroup": "自定义模型",
   "agentDefaultModel": "代理的默认值",
+  "serverModelsLoading": "正在读取此服务器上的模型…",
+  "serverModelsFailed": "无法读取此服务器上的模型。它在运行吗？请重试，或选择自定义模型并输入其名称。",
   "agentModelsLoading": "正在读取此代理提供的模型…",
   "agentModelsFailed": "无法读取此代理提供的模型。请重试，或选择自定义模型。",
   "agentImageInputHint": "初始值取决于代理的报告。如果所选模型无法读取图片，请关闭。",

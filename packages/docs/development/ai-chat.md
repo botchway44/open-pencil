@@ -16,6 +16,10 @@ When a model is assigned to Plan, `submit` in `chat/submission/use.ts` asks it f
 
 The plan goes after the request as a note the model sees and the transcript never shows (`appendPlan`, `PLAN_CONTEXT_MARKER` in `chat/context.ts`, removed by `stripModelNotes` like the other notes). A request the planner calls a simple edit (`NO_PLAN`), an empty answer, a model that cannot be asked a question, a stopped request, and any failure all give no plan, so a planner never fails a message: it goes to the Design model as it did before there was a planner. Guided setup never assigns Plan (`AI_ONBOARDING_ROLES` in `models/types.ts`).
 
+## A server's models
+
+The profile editor asks an OpenAI-compatible server which models it has, through `useServerModelSelection` (`models/settings/profile-editor/server.ts`) and `listServerModels` (`models/server/list.ts`): a `GET {base URL}/models`, which Ollama, LM Studio, vLLM and llama.cpp all answer, read through the desktop app's own fetch so a local server's missing CORS headers do not stop it. It waits for the address to stop changing, drops an answer that arrives for an older address, and fails quietly with a retry, so the model ID can always be typed. A server says nothing of what a model can do, so its options carry no capabilities and the editor does not claim to have detected any.
+
 ## Skills
 
 Skills are SKILL.md folders in the [Agent Skills](https://agentskills.io/specification) format (`src/app/ai/skills/`). The direct chat lists the enabled skills the model may load, by name and description, after its instructions (`skillCatalog`), and offers two tools while any skill is enabled: `load_skill` returns a skill's instructions and the files in its folder, and `read_skill_file` reads one of those files, never a path the skill does not list. Scripts in a skill do not run in this chat. The listing is part of the instructions a saved trace records, so a rebuilt request matches the one sent.

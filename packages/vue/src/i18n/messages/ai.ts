@@ -232,6 +232,9 @@ export const aiMessageDefaults = {
   customModelGroup: 'Custom model',
   agentDefaultModel: 'Agent default',
   agentModelsLoading: 'Reading the models this agent offers…',
+  serverModelsLoading: 'Reading the models on this server…',
+  serverModelsFailed:
+    'Couldn’t read the models on this server. Is it running? You can retry, or choose a custom model and type its name.',
   agentModelsFailed: 'Couldn’t read the models this agent offers. Retry, or choose a custom model.',
   agentImageInputHint:
     'Starts as the agent reports it. Turn it off if the model you chose can’t read images.',

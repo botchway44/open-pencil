@@ -217,6 +217,8 @@
   "customModel": "Modelo personalizado…",
   "customModelGroup": "Modelo personalizado",
   "agentDefaultModel": "Predeterminado del agente",
+  "serverModelsLoading": "Leyendo los modelos de este servidor…",
+  "serverModelsFailed": "No se pudieron leer los modelos de este servidor. ¿Está en marcha? Reintenta o elige un modelo personalizado y escribe su nombre.",
   "agentModelsLoading": "Leyendo los modelos que ofrece este agente…",
   "agentModelsFailed": "No se pudieron leer los modelos que ofrece este agente. Reintenta o elige un modelo personalizado.",
   "agentImageInputHint": "Empieza como lo indica el agente. Desactívalo si el modelo que elegiste no puede leer imágenes.",

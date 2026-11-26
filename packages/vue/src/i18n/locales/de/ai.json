@@ -217,6 +217,8 @@
   "customModel": "Benutzerdefiniertes Modell…",
   "customModelGroup": "Eigenes Modell",
   "agentDefaultModel": "Standard des Agenten",
+  "serverModelsLoading": "Die Modelle auf diesem Server werden gelesen…",
+  "serverModelsFailed": "Die Modelle auf diesem Server konnten nicht gelesen werden. Läuft er? Erneut versuchen oder ein benutzerdefiniertes Modell wählen und seinen Namen eingeben.",
   "agentModelsLoading": "Die Modelle dieses Agenten werden gelesen…",
   "agentModelsFailed": "Die Modelle dieses Agenten konnten nicht gelesen werden. Erneut versuchen oder ein benutzerdefiniertes Modell wählen.",
   "agentImageInputHint": "Beginnt mit dem, was der Agent meldet. Ausschalten, wenn das gewählte Modell keine Bilder lesen kann.",

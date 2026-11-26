@@ -59,6 +59,8 @@ const {
   retryCloud,
   agentModelState,
   retryAgentModels,
+  serverModelState,
+  retryServerModels,
   supportsCustomModel,
   supportsThinking,
   agentOptionControls,
@@ -104,8 +106,17 @@ const cloudNotice = computed(() => {
 })
 const agentModelHint = computed(() => {
   if (agentModelState.value === 'loading') return ai.value.agentModelsLoading
-  return agentModelState.value === 'failed' ? ai.value.agentModelsFailed : undefined
+  if (agentModelState.value === 'failed') return ai.value.agentModelsFailed
+  if (serverModelState.value === 'loading') return ai.value.serverModelsLoading
+  return serverModelState.value === 'failed' ? ai.value.serverModelsFailed : undefined
 })
+const modelsFailed = computed(
+  () => agentModelState.value === 'failed' || serverModelState.value === 'failed'
+)
+function retryModels(): void {
+  if (agentModelState.value === 'failed') retryAgentModels()
+  else void retryServerModels()
+}
 useSettingsFormGuard({
   dirty,
   busy,
@@ -269,8 +280,8 @@ async function remove() {
                 @update:model-value="profile.updateModel(String($event))"
               />
             </template>
-            <template v-if="agentModelState === 'failed'" #hint>
-              <AppButton variant="outline" size="xs" class="self-start" @click="retryAgentModels">
+            <template v-if="modelsFailed" #hint>
+              <AppButton variant="outline" size="xs" class="self-start" @click="retryModels">
                 {{ ai.retryRequest }}
               </AppButton>
             </template>

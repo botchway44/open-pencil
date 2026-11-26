@@ -217,6 +217,8 @@
   "customModel": "カスタムモデル…",
   "customModelGroup": "カスタムモデル",
   "agentDefaultModel": "エージェントの既定",
+  "serverModelsLoading": "このサーバー上のモデルを読み込んでいます…",
+  "serverModelsFailed": "このサーバーのモデルを読み込めませんでした。起動していますか？再試行するか、カスタムモデルを選んで名前を入力してください。",
   "agentModelsLoading": "このエージェントが提供するモデルを読み込んでいます…",
   "agentModelsFailed": "このエージェントのモデルを読み込めませんでした。再試行するか、カスタムモデルを選んでください。",
   "agentImageInputHint": "初期値はエージェントの報告に従います。選んだモデルが画像を読めない場合はオフにしてください。",

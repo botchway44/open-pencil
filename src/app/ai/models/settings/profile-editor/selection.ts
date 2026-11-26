@@ -20,6 +20,7 @@ import { OPENPENCIL_AI_PROVIDER } from '@/app/ai/providers/openpencil/provider'
 
 import { HOST_AGENT_MODELS, useAgentModelSelection, type AgentModelSource } from './agent'
 import { useCloudModelSelection } from './cloud'
+import { useServerModelSelection } from './server'
 
 /** The texts the profile's model and option selects show. */
 export type ProfileSelectionLabels = ModelPickerLabels & {
@@ -59,6 +60,7 @@ export function useProfileModelSelection(
   const cloud = useCloudModelSelection(draft, (modelID) => updateModel(modelID))
   const isACP = computed(() => providerKind(draft.providerID) === 'acp')
   const agent = useAgentModelSelection(draft, agents)
+  const server = useServerModelSelection(draft)
   const availableModels = computed(() => {
     if (cloud.isCloud.value) return cloud.models.value
     return isACP.value ? agent.models.value : providerModels.value
@@ -121,7 +123,9 @@ export function useProfileModelSelection(
     pickerEntry(CUSTOM_MODEL_VALUE, ai.value.customModel, ai.value.customModelGroup)
   )
   const modelOptions = computed(() => {
-    const options = modelPickerOptions(availableModels.value, providerDef.value.models, ai.value)
+    // A server's own models, when it was asked and has some, are the ones to pick from
+    const listed = server.models.value.length > 0 ? server.models.value : availableModels.value
+    const options = modelPickerOptions(listed, providerDef.value.models, ai.value)
     if (isACP.value) {
       // The agent's own choice and a custom ID come first, ahead of a long list that the picker
       // shows only the start of; a saved model the agent no longer lists stays selectable.
@@ -284,6 +288,8 @@ export function useProfileModelSelection(
     retryCloud: cloud.retry,
     agentModelState: agent.state,
     retryAgentModels: agent.retry,
+    serverModelState: server.state,
+    retryServerModels: server.retry,
     customModelSelected,
     supportsCustomModel,
     supportsThinking,

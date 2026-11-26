@@ -217,6 +217,8 @@
   "customModel": "Model niestandardowy…",
   "customModelGroup": "Własny model",
   "agentDefaultModel": "Domyślny model agenta",
+  "serverModelsLoading": "Wczytywanie modeli z tego serwera…",
+  "serverModelsFailed": "Nie udało się wczytać modeli z tego serwera. Czy działa? Spróbuj ponownie lub wybierz model niestandardowy i wpisz jego nazwę.",
   "agentModelsLoading": "Wczytywanie modeli oferowanych przez tego agenta…",
   "agentModelsFailed": "Nie udało się wczytać modeli tego agenta. Spróbuj ponownie lub wybierz model niestandardowy.",
   "agentImageInputHint": "Zaczyna się od tego, co zgłasza agent. Wyłącz, jeśli wybrany model nie czyta obrazów.",
