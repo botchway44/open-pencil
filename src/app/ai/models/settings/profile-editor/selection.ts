@@ -280,7 +280,7 @@ export function useProfileModelSelection(
   // A server's models come after the person picks it: with none chosen yet, the first is taken,
   // so nothing is typed. A model the person named or picked is never replaced.
   watch(server.models, (listed) => {
-    const [first] = listed
+    const first = listed.at(0)
     if (!first || draft.providerID !== 'openai-compatible') return
     if (draft.modelID.trim() || draft.customModelID.trim()) return
     updateModel(first.id)
