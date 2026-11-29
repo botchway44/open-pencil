@@ -55,10 +55,11 @@ export const isConfigured = computed(() => {
   if (providerID.value === OPENPENCIL_AI_PROVIDER) {
     return cloudAIAvailable.value && Boolean(designModelConnection.value?.cloudWorkspaceId)
   }
-  if (apiKeyStatus.value !== 'configured') return false
-  const needsBaseURL =
-    providerID.value === 'openai-compatible' || providerID.value === 'anthropic-compatible'
-  return !needsBaseURL || Boolean(customBaseURL.value)
+  // A server of one's own may take no key: an address is all it needs.
+  if (providerID.value === 'openai-compatible' || providerID.value === 'anthropic-compatible') {
+    return Boolean(customBaseURL.value)
+  }
+  return apiKeyStatus.value === 'configured'
 })
 
 async function refreshStatus(reference: CredentialRef): Promise<CredentialStatus> {
