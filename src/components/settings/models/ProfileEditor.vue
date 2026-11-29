@@ -6,6 +6,10 @@ import { useMessages } from '@open-pencil/vue/i18n'
 
 import { useCodingAgentSetup, usePiSetup } from '@/app/ai/agents/setup/use'
 import { localListNotice } from '@/app/ai/models/local/notice'
+import {
+  ONBOARDING_SERVER_PRESETS,
+  serverPresetFor
+} from '@/app/ai/models/settings/onboarding/connections'
 import { useModelProfileFeedback } from '@/app/ai/models/settings/profile-editor/feedback'
 import { useProfileSignIn } from '@/app/ai/models/settings/profile-editor/sign-in'
 import { useModelProfileEditor } from '@/app/ai/models/settings/profile-editor/use'
@@ -45,8 +49,21 @@ defineExpose({
   }
 })
 const keyInput = ref('')
+const serverOptions = computed(() => [
+  ...ONBOARDING_SERVER_PRESETS.map((preset) => ({ value: preset.id, label: preset.name })),
+  { value: 'custom', label: ai.value.aiSetupServerOther }
+])
 const deleteOpen = ref(false)
 const profile = useModelProfileEditor({ profileId, keyInput, labels: ai })
+/** Servers with a known address are picked, not typed; any other address is entered. */
+const serverPreset = computed(() => serverPresetFor(profile.draft.customBaseURL))
+const showsAddress = computed(
+  () => profile.draft.providerID !== 'openai-compatible' || serverPreset.value === 'custom'
+)
+function chooseServer(id: string): void {
+  const chosen = ONBOARDING_SERVER_PRESETS.find((preset) => preset.id === id)
+  profile.draft.customBaseURL = chosen?.baseURL ?? ''
+}
 const {
   draft,
   dirty,
@@ -316,7 +333,21 @@ async function remove() {
             <template #title>{{ ai.connectionSettings }}</template>
 
             <ProviderSettingsField
-              v-if="providerDef.supportsCustomBaseURL"
+              v-if="draft.providerID === 'openai-compatible'"
+              v-slot="{ control }"
+              :label="ai.aiSetupAccessServer"
+            >
+              <AppSelect
+                v-bind="control"
+                :model-value="serverPreset"
+                :label="ai.aiSetupAccessServer"
+                :options="serverOptions"
+                @update:model-value="chooseServer(String($event))"
+              />
+            </ProviderSettingsField>
+
+            <ProviderSettingsField
+              v-if="providerDef.supportsCustomBaseURL && showsAddress"
               v-slot="{ control }"
               :label="ai.baseURL"
               :hint="settings.baseURLHint"
