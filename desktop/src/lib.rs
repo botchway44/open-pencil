@@ -89,12 +89,14 @@ pub fn run() {
         .manage(NativeMenuState(Mutex::new(NativeMenuInputs::default())))
         .manage(launch::PendingCloudLinks::default())
         .manage(local_models::LocalServer::default())
+        .manage(local_models::download::Downloads::default())
         .invoke_handler(tauri::generate_handler![
             agents::lookup::agent_lookup,
             agents::lookup::agent_workspace,
             local_models::local_models_list,
             local_models::local_server_start,
             local_models::local_server_stop,
+            local_models::download::local_model_download,
             files::fig::compress_fig_canvas,
             network::oauth::chatgpt_oauth_listen,
             network::oauth::chatgpt_oauth_wait,

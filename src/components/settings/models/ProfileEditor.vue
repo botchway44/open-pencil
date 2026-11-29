@@ -20,6 +20,7 @@ import { focusInvalidField } from '@/components/settings/layout/focus'
 import SettingsPage from '@/components/settings/layout/SettingsPage.vue'
 import SettingsSaveFeedback from '@/components/settings/layout/SettingsSaveFeedback.vue'
 import SettingsSection from '@/components/settings/layout/SettingsSection.vue'
+import ModelFinder from '@/components/settings/models/ModelFinder.vue'
 import ProfileCapabilities from '@/components/settings/models/ProfileCapabilities.vue'
 import ProviderChooser from '@/components/settings/models/ProviderChooser.vue'
 import ProviderSelect from '@/components/settings/provider-select/ProviderSelect.vue'
@@ -136,6 +137,11 @@ const agentModelHint = computed(() => {
 const modelsFailed = computed(
   () => agentModelState.value === 'failed' || serverModelState.value === 'failed'
 )
+/** A model downloaded in the finder is listed again, then chosen. */
+async function useDownloadedModel(id: string): Promise<void> {
+  await retryServerModels()
+  profile.updateModel(id)
+}
 function retryModels(): void {
   if (agentModelState.value === 'failed') retryAgentModels()
   else void retryServerModels()
@@ -339,6 +345,11 @@ async function remove() {
               </AppButton>
             </template>
           </ProviderSettingsField>
+
+          <ModelFinder
+            v-if="draft.providerID === 'openai-compatible' && serverPreset === 'llamacpp'"
+            @downloaded="useDownloadedModel"
+          />
 
           <ProviderSettingsField
             v-if="supportsCustomModel && selectedModelValue === CUSTOM_MODEL_VALUE"

@@ -8,6 +8,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+pub mod download;
+
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 

@@ -6,6 +6,7 @@ import { mcpConnectionSettings, mcpConnectionCredentialRef } from '@/app/integra
 import { storageCredentialRefs, storageProviderRegistry } from '@/app/integrations/storage'
 import {
   EXA_CREDENTIAL,
+  HUGGINGFACE_CREDENTIAL,
   PEXELS_CREDENTIAL,
   UNSPLASH_CREDENTIAL,
   providerCredentialRef
@@ -35,6 +36,7 @@ export function appCredentialRefs(): CredentialRef[] {
     PEXELS_CREDENTIAL,
     UNSPLASH_CREDENTIAL,
     EXA_CREDENTIAL,
+    HUGGINGFACE_CREDENTIAL,
     ...VECTORIZE_CREDENTIAL_REFS,
     ...mcpConnectionSettings.value.connections.map((connection) =>
       mcpConnectionCredentialRef(connection.id)

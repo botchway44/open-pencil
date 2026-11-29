@@ -50,7 +50,9 @@ In the browser, keys are kept in encrypted browser storage so you don't enter th
 OpenPencil can run a model file from your own disk, with no server to set up. It reads the models in LM Studio's folder, `~/.lmstudio/models`, which Yogurt, LM Studio and llama.cpp share, so a model downloaded by one app is not downloaded again for another. The folder is made if it isn't there.
 
 1. Install llama.cpp, which runs the model: in Terminal, `brew install llama.cpp`.
-2. Add a model and choose **OpenAI-compatible**, then pick the **llama.cpp** address, `http://127.0.0.1:8421/v1`. The models in the folder are listed under **Model**.
+2. Add a model, choose **OpenAI-compatible**, then choose **llama.cpp** as the server. The models in the folder are listed under **Model**, and the first is picked for you.
 3. OpenPencil starts llama.cpp on the model you picked, checks that it can call tools, and stops it when you quit.
+
+To get a model you don't have, choose **Find models online** under **Model**. Search for a name such as `gemma` or `qwen`, pick a result, then pick a size (a smaller file needs less memory) and download it. It goes into the shared folder with a progress bar, then is selected. A file already in the folder is not downloaded again, and a download that stopped carries on where it left off. Searching and downloading most models needs no account. A few are **gated**: their publisher asks you to accept a license on Hugging Face first. For those, accept the license on the model's Hugging Face page, make a token at huggingface.co/settings/tokens, and paste it into **Hugging Face token** (it appears once you pick a gated model, and is kept like your other keys).
 
 A model that can't call tools can't edit the design (see above), and a heavily compressed model is more likely to fail the check. It can still be used for **Plan**. The first start of a large model takes a while, since the whole file is read into memory.

@@ -24,6 +24,7 @@ export function providerCredentialRef(
 export const PEXELS_CREDENTIAL = credentialRef('pexels', 'api-key')
 export const UNSPLASH_CREDENTIAL = credentialRef('unsplash', 'access-key')
 export const EXA_CREDENTIAL = credentialRef('exa', 'api-key')
+export const HUGGINGFACE_CREDENTIAL = credentialRef('huggingface', 'access-token')
 
 type LegacyCredential = {
   storageKey: string
