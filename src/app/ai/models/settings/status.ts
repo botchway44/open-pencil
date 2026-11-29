@@ -72,6 +72,8 @@ export function modelConnectionState({
   if (credential === 'locked' || credential === 'unavailable') return 'unavailable'
   // Not read yet: saying the key is missing before knowing would flash a wrong state.
   if (credential === undefined) return 'checking'
+  // A server of one's own may take no key, so a missing key is not a missing connection.
+  if (providerID.endsWith('-compatible')) return 'connected'
   return 'needs-credential'
 }
 

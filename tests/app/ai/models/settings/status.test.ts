@@ -25,6 +25,12 @@ describe('model connection state', () => {
     expect(state({ providerID: 'chatgpt', credential: 'configured' })).toBe('connected')
   })
 
+  test('does not ask for a key from a compatible server, which may take none', () => {
+    expect(state({ providerID: 'openai-compatible', credential: 'missing' })).toBe('connected')
+    expect(state({ providerID: 'anthropic-compatible', credential: 'missing' })).toBe('connected')
+    expect(state({ providerID: 'openai', credential: 'missing' })).toBe('needs-credential')
+  })
+
   test('reads a coding agent from what setup found', () => {
     const codex = { providerID: 'acp:codex' }
     expect(state({ ...codex, agent: { state: 'checking' } })).toBe('checking')
