@@ -5,6 +5,7 @@ import type { AIProviderID } from '@open-pencil/core/constants'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { useCodingAgentSetup, usePiSetup } from '@/app/ai/agents/setup/use'
+import { localListNotice } from '@/app/ai/models/local/notice'
 import { useModelProfileFeedback } from '@/app/ai/models/settings/profile-editor/feedback'
 import { useProfileSignIn } from '@/app/ai/models/settings/profile-editor/sign-in'
 import { useModelProfileEditor } from '@/app/ai/models/settings/profile-editor/use'
@@ -62,6 +63,7 @@ const {
   serverModelState,
   retryServerModels,
   serverToolCheck,
+  serverModelFailure,
   supportsCustomModel,
   supportsThinking,
   agentOptionControls,
@@ -109,7 +111,10 @@ const agentModelHint = computed(() => {
   if (agentModelState.value === 'loading') return ai.value.agentModelsLoading
   if (agentModelState.value === 'failed') return ai.value.agentModelsFailed
   if (serverModelState.value === 'loading') return ai.value.serverModelsLoading
-  return serverModelState.value === 'failed' ? ai.value.serverModelsFailed : undefined
+  if (serverModelState.value !== 'failed') return undefined
+  return serverModelFailure.value
+    ? localListNotice(serverModelFailure.value, ai.value)
+    : ai.value.serverModelsFailed
 })
 const modelsFailed = computed(
   () => agentModelState.value === 'failed' || serverModelState.value === 'failed'

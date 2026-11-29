@@ -290,6 +290,7 @@ export function useProfileModelSelection(
     agentModelState: agent.state,
     retryAgentModels: agent.retry,
     serverModelState: server.state,
+    serverModelFailure: server.failure,
     retryServerModels: server.retry,
     serverToolCheck: toolCheck.state,
     customModelSelected,

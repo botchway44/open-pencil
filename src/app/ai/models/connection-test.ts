@@ -9,6 +9,8 @@ import {
   resolveLanguageModelID,
   type ModelConfig
 } from '@/app/ai/models/language-model'
+import { isLocalServerURL, LocalServerError, startLocalServer } from '@/app/ai/models/local/server'
+import { isLoopbackURL, LOCAL_SERVER_KEY } from '@/app/ai/models/server/loopback'
 import { cloudCreditRefusal } from '@/app/ai/providers/openpencil/failure'
 import { OPENPENCIL_AI_PROVIDER } from '@/app/ai/providers/openpencil/provider'
 import type { ModelProviderRuntime } from '@/app/ai/providers/types'
@@ -29,6 +31,8 @@ export type ProviderConnectionTestFailureReason =
   | 'plan-forbidden'
   | 'insufficient-credit'
   | 'model-not-found'
+  | 'local-server-missing'
+  | 'local-server-failed'
   | 'api-type'
   | 'browser-network'
   | 'network'
@@ -45,7 +49,8 @@ function isSignInOnly(providerID: ModelConfig['providerID']): boolean {
 }
 
 function validateConfig(config: ModelConfig): ProviderConnectionTestFailureReason | null {
-  if (!config.apiKey.trim()) {
+  const keyless = isCompatibleProvider(config.providerID) && isLoopbackURL(config.customBaseURL)
+  if (!config.apiKey.trim() && !keyless) {
     return isSignInOnly(config.providerID) ? 'missing-sign-in' : 'missing-api-key'
   }
   if (isCompatibleProvider(config.providerID)) {
@@ -128,10 +133,15 @@ export async function testProviderConnection(
 ): Promise<ProviderConnectionTestResult> {
   const invalidReason = validateConfig(config)
   if (invalidReason) return { ok: false, reason: invalidReason }
+  const keyless = isCompatibleProvider(config.providerID) && isLoopbackURL(config.customBaseURL)
+  const sent = keyless && !config.apiKey.trim() ? { ...config, apiKey: LOCAL_SERVER_KEY } : config
 
   try {
+    // The desktop app's own server runs only for a model in use: it starts on this one first.
+    if (isLocalServerURL(config.customBaseURL))
+      await startLocalServer(resolveLanguageModelID(config))
     await generateText({
-      model: await createLanguageModel(config, runtime),
+      model: await createLanguageModel(sent, runtime),
       prompt: 'Reply with OK.',
       maxOutputTokens: 1,
       // A one-token reply, which a provider answers like any model request.
@@ -139,6 +149,12 @@ export async function testProviderConnection(
     })
     return { ok: true }
   } catch (error) {
+    if (error instanceof LocalServerError) {
+      return {
+        ok: false,
+        reason: error.reason === 'missing-server' ? 'local-server-missing' : 'local-server-failed'
+      }
+    }
     const reason = classifyError(error, config.providerID)
     if (reason !== 'auth' || !isSignInOnly(config.providerID)) return { ok: false, reason }
     // A provider signed in to has no key: a 403 is the plan, anything else the sign-in.

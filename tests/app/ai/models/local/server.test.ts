@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+
+import { llamaCppMissing, localListNotice } from '@/app/ai/models/local/notice'
+import {
+  isLocalServerURL,
+  listLocalModels,
+  LOCAL_SERVER_URL,
+  localModelOptions,
+  LocalServerError,
+  startLocalServer
+} from '@/app/ai/models/local/server'
+
+import { clearTauriMocks, mockTauriIPC } from '#tests/helpers/tauri/mocks'
+
+afterEach(clearTauriMocks)
+
+const folder = (models: { id: string; name: string; bytes: number }[], serverInstalled = true) => ({
+  root: '/Users/me/.lmstudio/models',
+  serverInstalled,
+  models
+})
+/** What the desktop app answers when a command refuses: a plain string. */
+const refuse = (reason: string) =>
+  new Promise<never>((_resolve, reject) => {
+    reject(reason)
+  })
+
+describe('isLocalServerURL', () => {
+  test('is the app’s own server only, with or without a trailing slash', () => {
+    expect(isLocalServerURL(LOCAL_SERVER_URL)).toBe(true)
+    expect(isLocalServerURL(`${LOCAL_SERVER_URL}/`)).toBe(true)
+    expect(isLocalServerURL('http://localhost:11434/v1')).toBe(false)
+    expect(isLocalServerURL('http://127.0.0.1:8080/v1')).toBe(false)
+  })
+})
+
+describe('local models', () => {
+  test('lists the models in the shared folder, sized for choosing', async () => {
+    await mockTauriIPC((command) => {
+      expect(command).toBe('local_models_list')
+      return folder([{ id: 'google/gemma/gemma-q4.gguf', name: 'gemma-q4', bytes: 14_439_363_584 }])
+    })
+    expect(await localModelOptions()).toEqual([
+      { id: 'google/gemma/gemma-q4.gguf', name: 'gemma-q4 · 14.4 GB' }
+    ])
+  })
+
+  test('says llama.cpp is missing before anything else when it is not installed', async () => {
+    await mockTauriIPC(() => folder([{ id: 'a/b/c.gguf', name: 'c', bytes: 1 }], false))
+    await expect(localModelOptions()).rejects.toMatchObject({ reason: 'missing-server' })
+  })
+
+  test('says there are no models when the folder is empty', async () => {
+    await mockTauriIPC(() => folder([]))
+    await expect(localModelOptions()).rejects.toMatchObject({ reason: 'no-such-model' })
+  })
+
+  test('rejects an answer that is not the list it expects', async () => {
+    await mockTauriIPC(() => ({ models: 'none' }))
+    await expect(listLocalModels()).rejects.toBeInstanceOf(LocalServerError)
+  })
+
+  test('is unavailable outside the desktop app', async () => {
+    await expect(listLocalModels()).rejects.toMatchObject({ reason: 'unavailable' })
+    await expect(startLocalServer('a/b/c.gguf')).rejects.toMatchObject({ reason: 'unavailable' })
+  })
+})
+
+describe('startLocalServer', () => {
+  test('asks the desktop app to start the model it is given', async () => {
+    const seen: unknown[] = []
+    await mockTauriIPC((command, args) => {
+      seen.push(command, args)
+    })
+    await startLocalServer('google/gemma/gemma-q4.gguf')
+    expect(seen).toEqual(['local_server_start', { model: 'google/gemma/gemma-q4.gguf' }])
+  })
+
+  test('passes on why it could not start, and calls anything else unavailable', async () => {
+    for (const reason of ['missing-server', 'exited', 'timeout', 'no-such-model', 'disabled']) {
+      await mockTauriIPC(() => refuse(reason))
+      await expect(startLocalServer('a/b/c.gguf')).rejects.toMatchObject({ reason })
+    }
+    await mockTauriIPC(() => refuse('something else entirely'))
+    await expect(startLocalServer('a/b/c.gguf')).rejects.toMatchObject({ reason: 'unavailable' })
+  })
+})
+
+describe('notices', () => {
+  const labels = {
+    localServerMissing: ({ program, command }: { program: string; command: string }) =>
+      `${program}|${command}`,
+    localServerFailed: 'failed',
+    localModelsNone: ({ format, folder, apps }: { format: string; folder: string; apps: string }) =>
+      `${format}|${folder}|${apps}`
+  }
+
+  test('say how to get the server, and where models go', () => {
+    expect(llamaCppMissing(labels)).toBe('llama.cpp|brew install llama.cpp')
+    expect(localListNotice('missing-server', labels)).toBe('llama.cpp|brew install llama.cpp')
+    expect(localListNotice('no-such-model', labels)).toBe(
+      'GGUF|~/.lmstudio/models|Yogurt, LM Studio'
+    )
+    expect(localListNotice('exited', labels)).toBe('failed')
+  })
+})

@@ -1,0 +1,87 @@
+import { invoke } from '@tauri-apps/api/core'
+import * as v from 'valibot'
+
+import type { ModelOption } from '@open-pencil/core/constants'
+
+import { isTauri } from '@/app/tauri/env'
+
+/** Where the desktop app's own llama.cpp server listens; models in LM Studio's folder run behind it. */
+export const LOCAL_SERVER_URL = 'http://127.0.0.1:8421/v1'
+
+/** Why a model on this computer could not be started, as the desktop app reports it. */
+export type LocalServerFailure =
+  | 'disabled'
+  | 'no-such-model'
+  | 'missing-server'
+  | 'exited'
+  | 'timeout'
+  | 'unavailable'
+
+const FAILURES: readonly LocalServerFailure[] = [
+  'disabled',
+  'no-such-model',
+  'missing-server',
+  'exited',
+  'timeout'
+]
+
+export class LocalServerError extends Error {
+  override readonly name = 'LocalServerError'
+
+  constructor(readonly reason: LocalServerFailure) {
+    super(`The local model server could not start: ${reason}`)
+  }
+}
+
+/** Whether a base URL is the desktop app's own local server rather than one the person runs. */
+export function isLocalServerURL(baseURL: string): boolean {
+  return baseURL.trim().replace(/\/+$/, '') === LOCAL_SERVER_URL
+}
+
+const listSchema = v.object({
+  root: v.string(),
+  serverInstalled: v.boolean(),
+  models: v.array(v.object({ id: v.string(), name: v.string(), bytes: v.number() }))
+})
+
+export type LocalModels = v.InferOutput<typeof listSchema>
+
+function failureOf(error: unknown): LocalServerFailure {
+  const text = typeof error === 'string' ? error : ''
+  return FAILURES.find((reason) => reason === text) ?? 'unavailable'
+}
+
+/** The models in the shared models folder and whether the llama.cpp server is installed. */
+export async function listLocalModels(): Promise<LocalModels> {
+  if (!isTauri()) throw new LocalServerError('unavailable')
+  try {
+    return v.parse(listSchema, await invoke<unknown>('local_models_list'))
+  } catch (error) {
+    throw new LocalServerError(failureOf(error))
+  }
+}
+
+/** The models as the picker lists them, each named by its path in the folder and sized for choosing. */
+export async function localModelOptions(): Promise<ModelOption[]> {
+  const { models, serverInstalled } = await listLocalModels()
+  if (!serverInstalled) throw new LocalServerError('missing-server')
+  if (models.length === 0) throw new LocalServerError('no-such-model')
+  return models.map((model) => ({
+    id: model.id,
+    name: `${model.name} · ${(model.bytes / 1e9).toFixed(1)} GB`
+  }))
+}
+
+/** Starts the local server on a model, answering once it can take requests (a large model takes a while). */
+export async function startLocalServer(model: string): Promise<void> {
+  if (!isTauri()) throw new LocalServerError('unavailable')
+  try {
+    await invoke('local_server_start', { model })
+  } catch (error) {
+    throw new LocalServerError(failureOf(error))
+  }
+}
+
+export async function stopLocalServer(): Promise<void> {
+  if (isTauri()) await invoke('local_server_stop')
+}

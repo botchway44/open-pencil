@@ -517,5 +517,8 @@
   "modelToolsChecking": "Verifica della capacità di questo modello di chiamare strumenti…",
   "modelToolsSupported": "Confermato: questo modello può chiamare strumenti, quindi può modificare il documento.",
   "modelToolsUnsupported": "Questo modello non chiama strumenti, quindi non può modificare il documento. Può comunque servire per il piano; l’agente di design richiede un modello con strumenti.",
-  "modelToolsUnknown": "Impossibile verificare il supporto degli strumenti di questo modello. Il server è in esecuzione?"
+  "modelToolsUnknown": "Impossibile verificare il supporto degli strumenti di questo modello. Il server è in esecuzione?",
+  "localServerMissing": "{program} non è installato. Nel Terminale esegui: {command}",
+  "localServerFailed": "Il modello non si è avviato. Controlla che il suo file sia nella cartella dei modelli e che questo computer abbia abbastanza memoria libera.",
+  "localModelsNone": "Ancora nessun modello nella cartella condivisa dei modelli. Metti un modello {format} in {folder} ({apps} vi tengono i propri) e riprova."
 }

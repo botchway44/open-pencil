@@ -9,7 +9,9 @@ import {
   profileModelID,
   resolveLanguageModelID
 } from '@/app/ai/models/language-model'
+import { isLocalServerURL, startLocalServer } from '@/app/ai/models/local/server'
 import { resolveProviderModel } from '@/app/ai/models/reasoning/floors'
+import { isLoopbackURL, LOCAL_SERVER_KEY } from '@/app/ai/models/server/loopback'
 import { modelConnection, resolveAIModelRole } from '@/app/ai/models/store'
 import type { AIModelConnection, AIModelRole, ResolvedAIModelRole } from '@/app/ai/models/types'
 import { cloudModelConfig } from '@/app/ai/providers/openpencil/model'
@@ -135,9 +137,17 @@ export async function createAIModelRuntime(role: AIModelRole): Promise<AIModelRu
     return { kind: 'direct', role: resolved, model: await openPencilLanguageModel(resolved) }
   }
 
-  const apiKey = await resolveModelConnectionAPIKey(resolved.connection.id)
-  if (!apiKey) throw new Error(`Credential is unavailable for the ${role} model role`)
   const { providerID } = resolved.connection
+  const { customBaseURL } = resolved.connection
+  const keyless =
+    (providerID === 'openai-compatible' || providerID === 'anthropic-compatible') &&
+    isLoopbackURL(customBaseURL)
+  const apiKey =
+    (await resolveModelConnectionAPIKey(resolved.connection.id)) ||
+    (keyless ? LOCAL_SERVER_KEY : null)
+  if (!apiKey) throw new Error(`Credential is unavailable for the ${role} model role`)
+  // The desktop app's own server runs only for a model in use: it starts on this one first.
+  if (isLocalServerURL(customBaseURL)) await startLocalServer(profileModelID(resolved.profile))
   const known = await resolveProviderModel(
     providerID,
     resolveLanguageModelID({ providerID, ...resolved.profile })

@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import type { ProviderConnectionTestFailureReason } from '@/app/ai/models/connection-test'
+import { llamaCppMissing } from '@/app/ai/models/local/notice'
 import AppButton from '@/components/ui/button/AppButton.vue'
 import statusTheme from '@/theme/feedback/status'
 
@@ -22,6 +23,30 @@ const {
   message,
   disabled = false
 } = defineProps<ProviderConnectionTestButtonProps>()
+/** The message each failure shows; a failure with none shows the unknown one. */
+const REASON_MESSAGES = {
+  'missing-api-key': 'connectionTestMissingAPIKey',
+  'missing-sign-in': 'connectionTestMissingSignIn',
+  'missing-base-url': 'connectionTestMissingBaseURL',
+  'missing-model': 'connectionTestMissingModel',
+  'invalid-base-url': 'connectionTestInvalidBaseURL',
+  auth: 'connectionTestAuthFailed',
+  'sign-in-expired': 'connectionTestSignInExpired',
+  'plan-forbidden': 'connectionTestPlanForbidden',
+  'insufficient-credit': 'connectionTestInsufficientCredit',
+  'model-not-found': 'connectionTestModelNotFound',
+  'local-server-failed': 'localServerFailed',
+  'api-type': 'connectionTestAPITypeMismatch',
+  'browser-network': 'connectionTestBrowserNetworkFailed',
+  network: 'connectionTestNetworkFailed',
+  'cloud-unavailable': 'cloudAIUnavailable',
+  'cloud-credits-exhausted': 'connectionTestCloudCreditsExhausted'
+} as const
+
+function hasMessage(reason: string | null | undefined): reason is keyof typeof REASON_MESSAGES {
+  return reason !== null && reason !== undefined && reason in REASON_MESSAGES
+}
+
 const emit = defineEmits<{ test: [] }>()
 const ai = useMessages('ai')
 const common = useMessages('common')
@@ -30,41 +55,11 @@ const resultMessage = computed(() => {
   if (status !== 'success' && status !== 'error') return null
   if (message) return message
   if (status === 'success') return ai.value.connectionTestSuccess
+  if (reason === 'local-server-missing') return llamaCppMissing(ai.value)
 
-  switch (reason) {
-    case 'missing-api-key':
-      return ai.value.connectionTestMissingAPIKey
-    case 'missing-sign-in':
-      return ai.value.connectionTestMissingSignIn
-    case 'missing-base-url':
-      return ai.value.connectionTestMissingBaseURL
-    case 'missing-model':
-      return ai.value.connectionTestMissingModel
-    case 'invalid-base-url':
-      return ai.value.connectionTestInvalidBaseURL
-    case 'auth':
-      return ai.value.connectionTestAuthFailed
-    case 'sign-in-expired':
-      return ai.value.connectionTestSignInExpired
-    case 'plan-forbidden':
-      return ai.value.connectionTestPlanForbidden
-    case 'insufficient-credit':
-      return ai.value.connectionTestInsufficientCredit
-    case 'model-not-found':
-      return ai.value.connectionTestModelNotFound
-    case 'api-type':
-      return ai.value.connectionTestAPITypeMismatch
-    case 'browser-network':
-      return ai.value.connectionTestBrowserNetworkFailed
-    case 'network':
-      return ai.value.connectionTestNetworkFailed
-    case 'cloud-unavailable':
-      return ai.value.cloudAIUnavailable
-    case 'cloud-credits-exhausted':
-      return ai.value.connectionTestCloudCreditsExhausted
-    default:
-      return ai.value.connectionTestUnknownFailed
-  }
+  return hasMessage(reason)
+    ? ai.value[REASON_MESSAGES[reason]]
+    : ai.value.connectionTestUnknownFailed
 })
 
 const isTesting = computed(() => status === 'testing')

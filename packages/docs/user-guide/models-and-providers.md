@@ -21,7 +21,7 @@ Guided setup also gives each kind of work the model the provider recommends for 
 
 **OpenAI-compatible** fits most other services and local servers, with a switch between the Completions and Responses APIs. **Anthropic-compatible** fits services that speak Anthropic's Messages API. Enter the base URL, the key, and the model ID your server expects.
 
-**Ollama**, LM Studio, MLX (`mlx_lm.server`, usually `http://localhost:8080/v1`), vLLM and llama.cpp's server are all OpenAI-compatible. For Ollama, choose **OpenAI-compatible**, enter `http://localhost:11434/v1` as the base URL, and leave the key empty. Once the address is in, OpenPencil asks the server which models it has and lists them under **Model**, so you pick one instead of typing its tag. If the server can't be read (it isn't running, or the browser isn't allowed to reach it), choose **Custom model** and type the name yourself, or retry. Once a model is chosen, OpenPencil checks that it can call tools: Ollama is asked what the model supports, and any other server is sent a small request with a tool in it to see whether the model uses it. The result shows under the model's capabilities, and **Tool calling** is set to match. A model that can't call tools can't edit the design, so it can't be the **Design agent** (it can still be used for **Plan**). If the check can't tell, because the server didn't answer, the switch stays as you left it. A small local model works well as the **Design agent** with a bigger one assigned to **Plan** (see [AI Chat](./ai-chat)).
+**Ollama**, LM Studio, MLX (`mlx_lm.server`, usually `http://localhost:8080/v1`), vLLM and llama.cpp's server are all OpenAI-compatible. For Ollama, choose **OpenAI-compatible** and enter `http://localhost:11434/v1` as the base URL. A server on your own computer needs no API key, so leave it empty. Once the address is in, OpenPencil asks the server which models it has and lists them under **Model**, so you pick one instead of typing its tag. If the server can't be read (it isn't running, or the browser isn't allowed to reach it), choose **Custom model** and type the name yourself, or retry. Once a model is chosen, OpenPencil checks that it can call tools: Ollama is asked what the model supports, and any other server is sent a small request with a tool in it to see whether the model uses it. The result shows under the model's capabilities, and **Tool calling** is set to match. A model that can't call tools can't edit the design, so it can't be the **Design agent** (it can still be used for **Plan**). If the check can't tell, because the server didn't answer, the switch stays as you left it. A small local model works well as the **Design agent** with a bigger one assigned to **Plan** (see [AI Chat](./ai-chat)).
 
 With **OpenRouter** you can also sign in instead of pasting a key. **ChatGPT** uses your ChatGPT plan instead of an API key, and its replies count toward the plan's limits. See [AI Chat](./ai-chat#supported-providers) for how its sign-in works.
 
@@ -44,3 +44,13 @@ Each step of a reply sends the conversation and the tool descriptions again, so 
 ## Keys and security
 
 In the browser, keys are kept in encrypted browser storage so you don't enter them again; Settings can keep them for the session only instead. The desktop app uses your system's credential store. A key stored in the browser can still be used by scripts running on the page, so prefer scoped keys with spending limits where the provider offers them.
+
+### Models on this computer
+
+OpenPencil can run a model file from your own disk, with no server to set up. It reads the models in LM Studio's folder, `~/.lmstudio/models`, which Yogurt, LM Studio and llama.cpp share, so a model downloaded by one app is not downloaded again for another. The folder is made if it isn't there.
+
+1. Install llama.cpp, which runs the model: in Terminal, `brew install llama.cpp`.
+2. Add a model and choose **OpenAI-compatible**, then pick the **llama.cpp** address, `http://127.0.0.1:8421/v1`. The models in the folder are listed under **Model**.
+3. OpenPencil starts llama.cpp on the model you picked, checks that it can call tools, and stops it when you quit.
+
+A model that can't call tools can't edit the design (see above), and a heavily compressed model is more likely to fail the check. It can still be used for **Plan**. The first start of a large model takes a while, since the whole file is read into memory.

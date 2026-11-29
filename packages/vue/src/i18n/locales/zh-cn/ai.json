@@ -517,5 +517,8 @@
   "modelToolsChecking": "正在检查此模型是否能调用工具…",
   "modelToolsSupported": "已确认:此模型可以调用工具,因此能编辑文档。",
   "modelToolsUnsupported": "此模型不调用工具,因此无法编辑文档。它仍可用于规划;设计代理需要支持工具的模型。",
-  "modelToolsUnknown": "无法检查此模型对工具的支持。服务器是否在运行?"
+  "modelToolsUnknown": "无法检查此模型对工具的支持。服务器是否在运行?",
+  "localServerMissing": "未安装 {program}。请在“终端”中运行:{command}",
+  "localServerFailed": "模型未能启动。请确认其文件在模型文件夹中,并且这台电脑有足够的可用内存。",
+  "localModelsNone": "共享模型文件夹中还没有模型。请把 {format} 模型放进 {folder}({apps} 的模型都存放在那里),然后重试。"
 }

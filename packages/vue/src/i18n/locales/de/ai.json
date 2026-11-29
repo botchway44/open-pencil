@@ -517,5 +517,8 @@
   "modelToolsChecking": "Es wird geprüft, ob dieses Modell Werkzeuge aufrufen kann…",
   "modelToolsSupported": "Bestätigt: Dieses Modell kann Werkzeuge aufrufen und daher das Dokument bearbeiten.",
   "modelToolsUnsupported": "Dieses Modell ruft keine Werkzeuge auf und kann das Dokument daher nicht bearbeiten. Für den Plan ist es weiterhin nutzbar; der Design-Agent braucht ein Modell mit Werkzeugen.",
-  "modelToolsUnknown": "Die Werkzeugunterstützung dieses Modells konnte nicht geprüft werden. Läuft der Server?"
+  "modelToolsUnknown": "Die Werkzeugunterstützung dieses Modells konnte nicht geprüft werden. Läuft der Server?",
+  "localServerMissing": "{program} ist nicht installiert. Führe im Terminal aus: {command}",
+  "localServerFailed": "Das Modell wurde nicht gestartet. Prüfe, ob seine Datei im Modellordner liegt und ob dieser Computer genug freien Speicher hat.",
+  "localModelsNone": "Noch keine Modelle im gemeinsamen Modellordner. Lege ein {format}-Modell in {folder} ab ({apps} speichern ihre dort) und versuche es erneut."
 }

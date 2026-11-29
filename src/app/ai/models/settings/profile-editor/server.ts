@@ -5,6 +5,13 @@ import type { ModelOption } from '@open-pencil/core/constants'
 
 import type { AIModelCapability, AIModelProfileDraft } from '@/app/ai/models'
 import { profileModelID } from '@/app/ai/models/language-model'
+import {
+  localModelOptions,
+  LocalServerError,
+  isLocalServerURL,
+  startLocalServer,
+  type LocalServerFailure
+} from '@/app/ai/models/local/server'
 import { probeServerModel, type ServerModelCapabilities } from '@/app/ai/models/server/capabilities'
 import { listServerModels, serverModelsURL } from '@/app/ai/models/server/list'
 import { isTauri } from '@/app/tauri/env'
@@ -21,10 +28,13 @@ export interface ServerModelSource {
 /** The desktop app reads through its own fetch, which a local server's missing CORS headers do not stop. */
 export const NETWORK_SERVER_MODELS: ServerModelSource = {
   list: (baseURL, signal) =>
-    listServerModels(baseURL, {
-      fetch: isTauri() ? tauriFetch : globalThis.fetch.bind(globalThis),
-      signal
-    })
+    // The desktop app's own server is not running yet: its models are the files in the shared folder.
+    isLocalServerURL(baseURL)
+      ? localModelOptions()
+      : listServerModels(baseURL, {
+          fetch: isTauri() ? tauriFetch : globalThis.fetch.bind(globalThis),
+          signal
+        })
 }
 
 /** How long the address must stay as typed before the server is asked: it is typed a letter at a time. */
@@ -43,6 +53,8 @@ export function useServerModelSelection(
 ) {
   const models = ref<ModelOption[]>([])
   const state = ref<ServerModelState>('idle')
+  /** Why the desktop app's own server's models could not be read, when that is the server asked. */
+  const failure = ref<LocalServerFailure | null>(null)
   /** The server to ask, or null when the draft is another provider or has no address yet. */
   const address = computed(() =>
     draft.providerID === 'openai-compatible' && serverModelsURL(draft.customBaseURL)
@@ -57,6 +69,7 @@ export function useServerModelSelection(
     const mine = ++reading
     request?.abort()
     models.value = []
+    failure.value = null
     const url = address.value
     if (!url) {
       state.value = 'idle'
@@ -69,8 +82,10 @@ export function useServerModelSelection(
       if (mine !== reading) return
       models.value = listed
       state.value = 'ready'
-    } catch {
-      if (mine === reading) state.value = 'failed'
+    } catch (error) {
+      if (mine !== reading) return
+      failure.value = error instanceof LocalServerError ? error.reason : null
+      state.value = 'failed'
     }
   }
 
@@ -89,7 +104,7 @@ export function useServerModelSelection(
     clearTimeout(pause)
   })
 
-  return { models, state, retry: read }
+  return { models, state, failure, retry: read }
 }
 
 /** Where finding out what the chosen model can do stands: nothing to check, checking, or what was found. */
@@ -101,11 +116,14 @@ export interface ServerCapabilitySource {
 }
 
 export const NETWORK_SERVER_CAPABILITIES: ServerCapabilitySource = {
-  probe: (baseURL, model, signal) =>
-    probeServerModel(baseURL, model, {
+  probe: async (baseURL, model, signal) => {
+    // The desktop app's own server is started on the model first, which also loads it into memory.
+    if (isLocalServerURL(baseURL)) await startLocalServer(model)
+    return probeServerModel(baseURL, model, {
       fetch: isTauri() ? tauriFetch : globalThis.fetch.bind(globalThis),
       signal
     })
+  }
 }
 
 function toolCheckOf(tools: boolean | null): ServerToolCheck {

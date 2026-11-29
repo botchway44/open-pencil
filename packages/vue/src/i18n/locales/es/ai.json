@@ -517,5 +517,8 @@
   "modelToolsChecking": "Comprobando si este modelo puede llamar a herramientas…",
   "modelToolsSupported": "Confirmado: este modelo puede llamar a herramientas, así que puede editar el documento.",
   "modelToolsUnsupported": "Este modelo no llama a herramientas, así que no puede editar el documento. Aún sirve para el plan; el agente de diseño necesita un modelo con herramientas.",
-  "modelToolsUnknown": "No se pudo comprobar si este modelo admite herramientas. ¿Está en marcha el servidor?"
+  "modelToolsUnknown": "No se pudo comprobar si este modelo admite herramientas. ¿Está en marcha el servidor?",
+  "localServerMissing": "{program} no está instalado. En Terminal, ejecuta: {command}",
+  "localServerFailed": "El modelo no se inició. Comprueba que su archivo esté en la carpeta de modelos y que este equipo tenga memoria libre suficiente.",
+  "localModelsNone": "Aún no hay modelos en la carpeta compartida de modelos. Pon un modelo {format} en {folder} ({apps} guardan allí los suyos) y vuelve a intentarlo."
 }

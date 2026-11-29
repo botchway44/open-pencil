@@ -1,6 +1,9 @@
 import { params } from '@nanostores/i18n'
 
+import { aiServerMessageDefaults } from '#vue/i18n/messages/ai-server'
+
 export const aiMessageDefaults = {
+  ...aiServerMessageDefaults,
   jumpToLatest: 'Jump to latest',
   chatSettings: 'Chat',
   notificationsHint: 'Sent only while OpenPencil is in the background or shows another document.',
@@ -232,14 +235,6 @@ export const aiMessageDefaults = {
   customModelGroup: 'Custom model',
   agentDefaultModel: 'Agent default',
   agentModelsLoading: 'Reading the models this agent offers…',
-  serverModelsLoading: 'Reading the models on this server…',
-  serverModelsFailed:
-    'Couldn’t read the models on this server. Is it running? You can retry, or choose a custom model and type its name.',
-  modelToolsChecking: 'Checking whether this model can call tools…',
-  modelToolsSupported: 'Confirmed: this model can call tools, so it can edit the document.',
-  modelToolsUnsupported:
-    'This model does not call tools, so it cannot edit the document. It can still be used for Plan; the Design agent needs a model with tools.',
-  modelToolsUnknown: 'Couldn’t check this model’s tool support. Is the server running?',
   agentModelsFailed: 'Couldn’t read the models this agent offers. Retry, or choose a custom model.',
   agentImageInputHint:
     'Starts as the agent reports it. Turn it off if the model you chose can’t read images.',
