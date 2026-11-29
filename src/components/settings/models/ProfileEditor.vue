@@ -268,6 +268,36 @@ async function remove() {
           </div>
 
           <ProviderSettingsField
+            v-if="draft.providerID === 'openai-compatible'"
+            v-slot="{ control }"
+            :label="ai.aiSetupAccessServer"
+          >
+            <AppSelect
+              v-bind="control"
+              :model-value="serverPreset"
+              :label="ai.aiSetupAccessServer"
+              :options="serverOptions"
+              @update:model-value="chooseServer(String($event))"
+            />
+          </ProviderSettingsField>
+
+          <ProviderSettingsField
+            v-if="providerDef.supportsCustomBaseURL && showsAddress"
+            v-slot="{ control }"
+            :label="ai.baseURL"
+            :hint="settings.baseURLHint"
+            :error="fieldErrors.baseURL"
+            @blur="feedback.blur('baseURL')"
+          >
+            <ProviderSettingsInput
+              v-bind="control"
+              v-model="draft.customBaseURL"
+              :aria-label="ai.baseURL"
+              placeholder="http://localhost:11434/v1"
+            />
+          </ProviderSettingsField>
+
+          <ProviderSettingsField
             v-if="isCloud && cloudWorkspaceOptions.length"
             :label="ai.cloudWorkspace"
             :hint="ai.cloudWorkspaceHint"
@@ -331,36 +361,6 @@ async function remove() {
         <template v-if="!isACP">
           <SettingsSection>
             <template #title>{{ ai.connectionSettings }}</template>
-
-            <ProviderSettingsField
-              v-if="draft.providerID === 'openai-compatible'"
-              v-slot="{ control }"
-              :label="ai.aiSetupAccessServer"
-            >
-              <AppSelect
-                v-bind="control"
-                :model-value="serverPreset"
-                :label="ai.aiSetupAccessServer"
-                :options="serverOptions"
-                @update:model-value="chooseServer(String($event))"
-              />
-            </ProviderSettingsField>
-
-            <ProviderSettingsField
-              v-if="providerDef.supportsCustomBaseURL && showsAddress"
-              v-slot="{ control }"
-              :label="ai.baseURL"
-              :hint="settings.baseURLHint"
-              :error="fieldErrors.baseURL"
-              @blur="feedback.blur('baseURL')"
-            >
-              <ProviderSettingsInput
-                v-bind="control"
-                v-model="draft.customBaseURL"
-                :aria-label="ai.baseURL"
-                placeholder="http://localhost:11434/v1"
-              />
-            </ProviderSettingsField>
 
             <ProviderSettingsField
               v-if="draft.providerID === 'openai-compatible'"
