@@ -19,8 +19,9 @@ use crate::capabilities::DesktopCapabilities;
 const PORT: u16 = 8421;
 /// A large model takes a while to read into memory, and the server answers only once it has.
 const READY_DEADLINE: Duration = Duration::from_secs(300);
-/// The design tools' descriptions alone fill a good part of a small window.
-const CONTEXT_TOKENS: &str = "32768";
+/// The design instructions and tools alone come to about 48,000 tokens, so a small window refuses
+/// even the first message; this is room for them and a long conversation. Memory barely grows with it.
+const CONTEXT_TOKENS: &str = "131072";
 /// Folders below the models folder that are looked into: publisher, model, then the file.
 const SCAN_DEPTH: usize = 3;
 
@@ -193,10 +194,19 @@ impl LocalServer {
         let child = command
             .args(["--host", "127.0.0.1", "--port", &PORT.to_string()])
             // Without its own chat template the server cannot hand a model's tool calls back.
-            .args(["--jinja", "-c", CONTEXT_TOKENS, "--alias", model])
+            // One conversation at a time, so the whole window is that conversation's, not a quarter of it.
+            .args([
+                "--jinja",
+                "-c",
+                CONTEXT_TOKENS,
+                "-np",
+                "1",
+                "--alias",
+                model,
+            ])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stderr(log_file())
             .spawn()
             .map_err(|_| "missing-server")?;
         *slot = Some(Running {
@@ -214,6 +224,16 @@ impl LocalServer {
             })
         })
     }
+}
+
+/// Where the server writes what it says, which is how a request it refused is told from one it
+/// never got. Replaced at each start; the server runs without it when the file cannot be made.
+pub fn log_path() -> PathBuf {
+    std::env::temp_dir().join("open-pencil-llama-server.log")
+}
+
+fn log_file() -> Stdio {
+    std::fs::File::create(log_path()).map_or_else(|_| Stdio::null(), Stdio::from)
 }
 
 /// The models in the models folder, which is made when it is not there yet so a download has a place.
