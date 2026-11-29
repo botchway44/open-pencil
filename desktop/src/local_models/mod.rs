@@ -86,6 +86,37 @@ fn scan(dir: &Path, prefix: &str, depth: usize, found: &mut Vec<LocalModel>) {
     }
 }
 
+/// The vision projector beside a model's file, which llama.cpp needs to read images: the one named
+/// for the model when there are several, otherwise the only one in the folder.
+fn projector_for(model: &Path) -> Option<PathBuf> {
+    let stem = model.file_stem()?.to_string_lossy().to_ascii_lowercase();
+    let mut found: Vec<PathBuf> = std::fs::read_dir(model.parent()?)
+        .ok()?
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            name.starts_with("mmproj") && name.ends_with(".gguf")
+        })
+        .map(|entry| entry.path())
+        .collect();
+    found.sort();
+    let named = found.iter().find(|path| {
+        let name = path
+            .file_stem()
+            .map(|n| n.to_string_lossy().to_ascii_lowercase())
+            .unwrap_or_default();
+        // `mmproj-<model>-<quantization>`: the model's own name sits between.
+        name.strip_prefix("mmproj-")
+            .and_then(|rest| rest.rsplit_once('-'))
+            .is_some_and(|(base, _)| stem.starts_with(base))
+    });
+    match named {
+        Some(path) => Some(path.clone()),
+        None if found.len() == 1 => found.pop(),
+        None => None,
+    }
+}
+
 fn list_models(root: &Path) -> Vec<LocalModel> {
     let mut found = Vec::new();
     scan(root, "", 0, &mut found);
@@ -154,9 +185,12 @@ impl LocalServer {
             let _ = running.child.wait();
             *slot = None;
         }
-        let child = Command::new(program)
-            .arg("-m")
-            .arg(file)
+        let mut command = Command::new(program);
+        command.arg("-m").arg(file);
+        if let Some(projector) = projector_for(file) {
+            command.arg("--mmproj").arg(projector);
+        }
+        let child = command
             .args(["--host", "127.0.0.1", "--port", &PORT.to_string()])
             // Without its own chat template the server cannot hand a model's tool calls back.
             .args(["--jinja", "-c", CONTEXT_TOKENS, "--alias", model])
@@ -287,6 +321,32 @@ mod tests {
         );
         let first = &list_models(&root)[0];
         assert_eq!((first.name.as_str(), first.bytes), ("gemma-q4", 4));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn finds_the_vision_projector_beside_a_model() {
+        let root = tree(&[
+            "o/vl/Qwen-VL-Q4_K_M.gguf",
+            "o/vl/mmproj-Qwen-VL-Q8_0.gguf",
+            "o/vl/mmproj-Other-F16.gguf",
+            "o/lone/lone-Q4.gguf",
+            "o/lone/mmproj-F16.gguf",
+            "o/plain/plain-Q4.gguf",
+        ]);
+        let found = |file: &str| {
+            projector_for(&root.join(file))
+                .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+        };
+        assert_eq!(
+            found("o/vl/Qwen-VL-Q4_K_M.gguf").as_deref(),
+            Some("mmproj-Qwen-VL-Q8_0.gguf")
+        );
+        assert_eq!(
+            found("o/lone/lone-Q4.gguf").as_deref(),
+            Some("mmproj-F16.gguf")
+        );
+        assert_eq!(found("o/plain/plain-Q4.gguf"), None);
         let _ = std::fs::remove_dir_all(root);
     }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { listHubFiles, searchHub } from '@/app/ai/models/local/huggingface'
+import { listHubRepo, searchHub } from '@/app/ai/models/local/huggingface'
 
 function answering(body: unknown, seen: { url?: string; auth?: string | null } = {}) {
   return async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -57,20 +57,29 @@ describe('searching Hugging Face', () => {
 })
 
 describe('listing the files of a repository', () => {
-  test('keeps whole model files, smallest first, and leaves out projectors and split parts', async () => {
-    const files = await listHubFiles('o/r', {
-      fetch: answering([
-        { type: 'file', path: 'big-Q8_0.gguf', size: 9 },
-        { type: 'file', path: 'small-Q3.gguf', size: 3 },
-        { type: 'file', path: 'mmproj-F16.gguf', size: 1 },
-        { type: 'file', path: 'huge-00001-of-00003.gguf', size: 50 },
-        { type: 'file', path: 'README.md', size: 1 },
-        { type: 'directory', path: 'folder.gguf', size: 0 }
-      ])
-    })
-    expect(files).toEqual([
+  const tree = [
+    { type: 'file', path: 'big-Q8_0.gguf', size: 9 },
+    { type: 'file', path: 'small-Q3.gguf', size: 3 },
+    { type: 'file', path: 'mmproj-F16.gguf', size: 2 },
+    { type: 'file', path: 'mmproj-Q8.gguf', size: 1 },
+    { type: 'file', path: 'huge-00001-of-00003.gguf', size: 50 },
+    { type: 'file', path: 'README.md', size: 1 },
+    { type: 'directory', path: 'folder.gguf', size: 0 }
+  ]
+
+  test('keeps whole model files, smallest first, and sets the smallest projector apart', async () => {
+    const repo = await listHubRepo('o/r', { fetch: answering(tree) })
+    expect(repo.files).toEqual([
       { name: 'small-Q3.gguf', bytes: 3 },
       { name: 'big-Q8_0.gguf', bytes: 9 }
     ])
+    expect(repo.projector).toEqual({ name: 'mmproj-Q8.gguf', bytes: 1 })
+  })
+
+  test('a model that reads no images has no projector', async () => {
+    const repo = await listHubRepo('o/r', {
+      fetch: answering(tree.filter((e) => !e.path.startsWith('mmproj')))
+    })
+    expect(repo.projector).toBeNull()
   })
 })

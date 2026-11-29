@@ -8,10 +8,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Runtime, State};
 use tokio::io::AsyncWriteExt;
 
-use super::{is_model_file, models_root};
+use super::models_root;
 
 const HOST: &str = "https://huggingface.co";
 /// The event the window listens to for how far a download has come.
@@ -55,7 +55,7 @@ fn target(root: &Path, repo: &str, file: &str) -> Result<(PathBuf, String), &'st
     if !plain_name(owner)
         || !plain_name(name)
         || !segments.iter().all(|part| plain_name(part))
-        || !is_model_file(base)
+        || !is_gguf(base)
     {
         return Err("invalid");
     }
@@ -63,6 +63,11 @@ fn target(root: &Path, repo: &str, file: &str) -> Result<(PathBuf, String), &'st
         root.join(owner).join(name).join(base),
         format!("{owner}/{name}/{base}"),
     ))
+}
+
+/// A model file, or the vision projector that goes beside it: both are `.gguf` files.
+fn is_gguf(name: &str) -> bool {
+    !name.starts_with('.') && name.to_ascii_lowercase().ends_with(".gguf")
 }
 
 fn partial_path(dest: &Path) -> PathBuf {
@@ -102,8 +107,8 @@ pub async fn local_model_download(
     result.map(|()| id).map_err(str::to_owned)
 }
 
-async fn fetch(
-    app: &AppHandle,
+async fn fetch<R: Runtime>(
+    app: &AppHandle<R>,
     id: &str,
     repo: &str,
     file: &str,
@@ -208,12 +213,17 @@ mod tests {
             ("a/b", "/etc/m.gguf"),
             ("a/b", ".hidden.gguf"),
             ("a/b", "readme.md"),
-            ("a/b", "mmproj-vision.gguf"),
             ("a/b", ""),
             ("a b/c", "m.gguf"),
         ] {
             assert_eq!(target(root, repo, file), Err("invalid"), "{repo} {file}");
         }
+    }
+
+    #[test]
+    fn a_vision_projector_is_downloaded_beside_its_model() {
+        let (path, _) = target(Path::new("/m"), "a/b", "mmproj-F16.gguf").unwrap();
+        assert_eq!(path, Path::new("/m/a/b/mmproj-F16.gguf"));
     }
 
     #[test]

@@ -30,6 +30,9 @@ const completionSchema = v.object({
   )
 })
 
+/** What llama.cpp's `GET /props` says of the model it runs, as far as images go. */
+const propsSchema = v.object({ modalities: v.object({ vision: v.boolean() }) })
+
 const UNKNOWN: ServerModelCapabilities = { tools: null, vision: null }
 
 function baseOf(baseURL: string): URL | null {
@@ -69,6 +72,23 @@ async function askOllama(
     if (!response.ok) return null
     const { capabilities } = v.parse(showSchema, await response.json())
     return { tools: capabilities.includes('tools'), vision: capabilities.includes('vision') }
+  } catch {
+    return null
+  }
+}
+
+/** llama.cpp says whether the model it runs reads images; a server without that address says nothing. */
+async function askProps(
+  base: URL,
+  { fetch: request, apiKey, signal }: ServerProbeOptions
+): Promise<boolean | null> {
+  try {
+    const response = await request(`${base.origin}/props`, {
+      headers: headers(apiKey),
+      signal: within(SHOW_DEADLINE_MS, signal)
+    })
+    if (!response.ok) return null
+    return v.parse(propsSchema, await response.json()).modalities.vision
   } catch {
     return null
   }
@@ -139,5 +159,9 @@ export async function probeServerModel(
 ): Promise<ServerModelCapabilities> {
   const base = baseOf(baseURL)
   if (!base || !model.trim()) return UNKNOWN
-  return (await askOllama(base, model, options)) ?? (await tryTool(base, model, options))
+  const asked = await askOllama(base, model, options)
+  if (asked) return asked
+  const tried = await tryTool(base, model, options)
+  // The trial shows tools only; llama.cpp can also say whether the model reads images.
+  return tried.vision === null ? { ...tried, vision: await askProps(base, options) } : tried
 }

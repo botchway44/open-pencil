@@ -9,7 +9,7 @@ const file = { name: 'small-Q4.gguf', bytes: 100 }
 function source(overrides: Partial<FinderSource> = {}): FinderSource {
   return {
     search: async () => [model],
-    files: async () => [file],
+    files: async () => ({ files: [file], projector: null }),
     download: async (repo, name) => `${repo}/${name}`,
     ...overrides
   }
@@ -23,7 +23,7 @@ describe('the model finder', () => {
       source({
         files: async (repo) => {
           listed.push(repo)
-          return [file]
+          return { files: [file], projector: null }
         }
       })
     )
@@ -86,6 +86,23 @@ describe('the model finder', () => {
     await done
     expect(finder.downloads[id]).toEqual({ state: 'done', received: 100, total: 100 })
     expect(got).toEqual([id])
+  })
+
+  test('fetches the vision projector with a model that has one', async () => {
+    const fetched: string[] = []
+    const finder = useModelFinder(
+      () => undefined,
+      source({
+        files: async () => ({ files: [file], projector: { name: 'mmproj-F16.gguf', bytes: 9 } }),
+        download: async (repo, name) => {
+          fetched.push(name)
+          return `${repo}/${name}`
+        }
+      })
+    )
+    await finder.choose(model)
+    await finder.download(model.id, file)
+    expect(fetched).toEqual(['small-Q4.gguf', 'mmproj-F16.gguf'])
   })
 
   test('keeps why a download failed, and does not hand the model on', async () => {

@@ -8,10 +8,11 @@ import {
   type LocalModelDownloadFailure
 } from '@/app/ai/models/local/download'
 import {
-  listHubFiles,
+  listHubRepo,
   searchHub,
   type HubFile,
-  type HubModel
+  type HubModel,
+  type HubRepoFiles
 } from '@/app/ai/models/local/huggingface'
 import { resolveHuggingFaceToken } from '@/app/settings/credentials/media'
 import { isTauri } from '@/app/tauri/env'
@@ -29,7 +30,7 @@ export interface FileDownload {
 /** Where the finder reads Hugging Face and downloads from, which tests replace. */
 export interface FinderSource {
   search: (query: string, signal: AbortSignal) => Promise<HubModel[]>
-  files: (repo: string, signal: AbortSignal) => Promise<HubFile[]>
+  files: (repo: string, signal: AbortSignal) => Promise<HubRepoFiles>
   download: (
     repo: string,
     file: string,
@@ -47,7 +48,7 @@ async function hub(signal: AbortSignal) {
 
 export const HUGGING_FACE_SOURCE: FinderSource = {
   search: async (query, signal) => searchHub(query, await hub(signal)),
-  files: async (repo, signal) => listHubFiles(repo, await hub(signal)),
+  files: async (repo, signal) => listHubRepo(repo, await hub(signal)),
   download: async (repo, file, onProgress) =>
     downloadLocalModel(repo, file, {
       token: (await resolveHuggingFaceToken()) ?? undefined,
@@ -69,6 +70,8 @@ export function useModelFinder(
   const searchState = ref<FinderState>('idle')
   const chosen = ref<HubModel | null>(null)
   const files = ref<HubFile[]>([])
+  /** Fetched with a model, so the model can read images. */
+  const projector = ref<HubFile | null>(null)
   const filesState = ref<FinderState>('idle')
   const downloads = reactive<Record<string, FileDownload>>({})
   let reading = 0
@@ -80,6 +83,7 @@ export function useModelFinder(
     const controller = (request = new AbortController())
     chosen.value = null
     files.value = []
+    projector.value = null
     filesState.value = 'idle'
     if (!query.value.trim()) {
       results.value = []
@@ -105,6 +109,7 @@ export function useModelFinder(
     const controller = (request = new AbortController())
     chosen.value = model
     files.value = []
+    projector.value = null
     if (!model) {
       filesState.value = 'idle'
       return
@@ -113,7 +118,8 @@ export function useModelFinder(
     try {
       const listed = await source.files(model.id, controller.signal)
       if (mine !== reading) return
-      files.value = listed
+      files.value = listed.files
+      projector.value = listed.projector
       filesState.value = 'ready'
     } catch {
       if (mine !== reading) return
@@ -129,6 +135,8 @@ export function useModelFinder(
       const modelID = await source.download(repo, file.name, ({ received, total }) => {
         downloads[id] = { state: 'downloading', received, total: total || file.bytes }
       })
+      // A model that reads images is no use without its projector, so it comes too.
+      if (projector.value) await source.download(repo, projector.value.name, () => undefined)
       downloads[id] = { state: 'done', received: file.bytes, total: file.bytes }
       downloaded(modelID)
     } catch (error) {

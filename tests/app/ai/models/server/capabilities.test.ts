@@ -50,9 +50,21 @@ describe('probeServerModel', () => {
     expect(await probeServerModel('http://localhost:8080/v1', 'mlx-m', { fetch: request })).toEqual(
       { tools: true, vision: null }
     )
-    const sent = JSON.parse(calls.at(-1)?.body ?? '{}')
+    const sent = JSON.parse(
+      calls.find((call) => call.url.endsWith('/chat/completions'))?.body ?? '{}'
+    )
     expect(sent.model).toBe('mlx-m')
     expect(sent.tools).toHaveLength(1)
+  })
+
+  test('llama.cpp says whether the model it runs reads images', async () => {
+    const { request } = server({
+      '/v1/chat/completions': () => completion({ content: 'I cannot.' }),
+      '/props': () => Response.json({ modalities: { vision: true, audio: false } })
+    })
+    expect(
+      await probeServerModel('http://127.0.0.1:8421/v1', 'qwenvl', { fetch: request })
+    ).toEqual({ tools: false, vision: true })
   })
 
   test('a model that answers in words alone has no tools', async () => {

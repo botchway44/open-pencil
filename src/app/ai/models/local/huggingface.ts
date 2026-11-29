@@ -66,19 +66,28 @@ export async function searchHub(query: string, options: HubOptions): Promise<Hub
     .map((model) => ({ id: model.id, downloads: model.downloads, gated: Boolean(model.gated) }))
 }
 
-/** A vision projector is no model of its own, and a model split in parts needs all of them. */
-function isChatFile(name: string): boolean {
-  const lower = name.toLowerCase()
-  return (
-    lower.endsWith('.gguf') && !lower.includes('mmproj') && !/-\d{5}-of-\d{5}\.gguf$/.test(lower)
-  )
+const isGGUF = (name: string): boolean => name.toLowerCase().endsWith('.gguf')
+const isProjector = (name: string): boolean => name.toLowerCase().includes('mmproj')
+
+/** A model split in parts needs all of them, which the finder does not fetch. */
+const isSplit = (name: string): boolean => /-\d{5}-of-\d{5}\.gguf$/i.test(name)
+
+/** What a repository offers: the model files, and the vision projector that lets one read images. */
+export interface HubRepoFiles {
+  files: HubFile[]
+  /** The smallest projector, present only for a model that can read images. */
+  projector: HubFile | null
 }
 
 /** The model files of a repository, smallest first, which suits the computers that have little memory. */
-export async function listHubFiles(repo: string, options: HubOptions): Promise<HubFile[]> {
+export async function listHubRepo(repo: string, options: HubOptions): Promise<HubRepoFiles> {
   const tree = v.parse(treeSchema, await getJSON(`${HUB}/api/models/${repo}/tree/main`, options))
-  return tree
-    .filter((entry) => entry.type === 'file' && isChatFile(entry.path))
+  const named = tree
+    .filter((entry) => entry.type === 'file' && isGGUF(entry.path) && !isSplit(entry.path))
     .map((entry) => ({ name: entry.path, bytes: entry.size }))
     .toSorted((a, b) => a.bytes - b.bytes)
+  return {
+    files: named.filter((file) => !isProjector(file.name)),
+    projector: named.find((file) => isProjector(file.name)) ?? null
+  }
 }
