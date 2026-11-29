@@ -513,5 +513,9 @@
   "replyTokens": "输入 {input} · 输出 {output}",
   "replyCachedTokens": "缓存 {cached}",
   "skillErrorNoDescription": "SKILL.md 的 frontmatter 中没有描述。",
-  "skillErrorNoName": "SKILL.md 的 frontmatter 中没有名称。"
+  "skillErrorNoName": "SKILL.md 的 frontmatter 中没有名称。",
+  "modelToolsChecking": "正在检查此模型是否能调用工具…",
+  "modelToolsSupported": "已确认:此模型可以调用工具,因此能编辑文档。",
+  "modelToolsUnsupported": "此模型不调用工具,因此无法编辑文档。它仍可用于规划;设计代理需要支持工具的模型。",
+  "modelToolsUnknown": "无法检查此模型对工具的支持。服务器是否在运行?"
 }

@@ -513,5 +513,9 @@
   "replyTokens": "入力 {input} · 出力 {output}",
   "replyCachedTokens": "キャッシュ {cached}",
   "skillErrorNoDescription": "SKILL.md のフロントマターに説明がありません。",
-  "skillErrorNoName": "SKILL.md のフロントマターに名前がありません。"
+  "skillErrorNoName": "SKILL.md のフロントマターに名前がありません。",
+  "modelToolsChecking": "このモデルがツールを呼び出せるか確認しています…",
+  "modelToolsSupported": "確認済み:このモデルはツールを呼び出せるため、ドキュメントを編集できます。",
+  "modelToolsUnsupported": "このモデルはツールを呼び出せないため、ドキュメントを編集できません。プランには使えますが、デザインエージェントにはツール対応のモデルが必要です。",
+  "modelToolsUnknown": "このモデルのツール対応を確認できませんでした。サーバーは起動していますか?"
 }

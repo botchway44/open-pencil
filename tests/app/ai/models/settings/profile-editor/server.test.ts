@@ -6,8 +6,11 @@ import type { ModelOption } from '@open-pencil/core/constants'
 import { createDeferred, type Deferred } from '@open-pencil/std/async'
 
 import type { AIModelProfileDraft } from '@/app/ai/models'
+import type { ServerModelCapabilities } from '@/app/ai/models/server/capabilities'
 import {
   useServerModelSelection,
+  useServerToolCheck,
+  type ServerCapabilitySource,
   type ServerModelSource
 } from '@/app/ai/models/settings/profile-editor/server'
 import { createModelProfileDraft } from '@/app/ai/models/store'
@@ -166,5 +169,79 @@ describe('useServerModelSelection', () => {
     scope.stop()
     await wait(80)
     expect(asked).toEqual([])
+  })
+})
+
+describe('useServerToolCheck', () => {
+  function checkFor(fields: Partial<AIModelProfileDraft>, found: ServerModelCapabilities | Error) {
+    const asked: string[] = []
+    const source: ServerCapabilitySource = {
+      probe: (baseURL, model) => {
+        asked.push(`${baseURL}|${model}`)
+        return found instanceof Error ? Promise.reject(found) : Promise.resolve(found)
+      }
+    }
+    const draft = reactive({
+      ...createModelProfileDraft(),
+      providerID: 'openai-compatible' as const,
+      customBaseURL: OLLAMA,
+      customModelID: 'qwen3:8b',
+      capabilities: ['tools' as const],
+      ...fields
+    })
+    const scope = effectScope()
+    scopes.push(scope)
+    const check = scope.run(() => useServerToolCheck(draft, source, 0))
+    if (!check) throw new Error('no check')
+    return { draft, check, asked }
+  }
+
+  test('turns Tools off for a model the server says cannot call them', async () => {
+    const { draft, check, asked } = checkFor({}, { tools: false, vision: null })
+    await settle()
+    expect(check.state.value).toBe('unsupported')
+    expect(draft.capabilities).toEqual([])
+    expect(asked).toEqual([`${OLLAMA}|qwen3:8b`])
+  })
+
+  test('keeps Tools on, and takes Vision, for one that has them', async () => {
+    const { draft, check } = checkFor({ capabilities: [] }, { tools: true, vision: true })
+    await settle()
+    expect(check.state.value).toBe('supported')
+    expect([...draft.capabilities].toSorted()).toEqual(['tools', 'vision'])
+  })
+
+  test('leaves the person’s switches when it could not tell', async () => {
+    const { draft, check } = checkFor({}, { tools: null, vision: null })
+    await settle()
+    expect(check.state.value).toBe('unknown')
+    expect(draft.capabilities).toEqual(['tools'])
+  })
+
+  test('says unknown when the check itself fails', async () => {
+    const { check } = checkFor({}, new Error('boom'))
+    await settle()
+    expect(check.state.value).toBe('unknown')
+  })
+
+  test('checks nothing without a server address or a model, or on another provider', async () => {
+    for (const fields of [
+      { customBaseURL: '' },
+      { customModelID: '', modelID: '' },
+      { providerID: 'openai' as const }
+    ]) {
+      const { check, asked } = checkFor(fields, { tools: true, vision: null })
+      await settle()
+      expect(check.state.value).toBe('idle')
+      expect(asked).toHaveLength(0)
+    }
+  })
+
+  test('checks again for another model', async () => {
+    const { draft, asked } = checkFor({}, { tools: true, vision: null })
+    await settle()
+    draft.customModelID = 'gemma3:27b'
+    await settle()
+    expect(asked).toEqual([`${OLLAMA}|qwen3:8b`, `${OLLAMA}|gemma3:27b`])
   })
 })

@@ -20,7 +20,7 @@ import { OPENPENCIL_AI_PROVIDER } from '@/app/ai/providers/openpencil/provider'
 
 import { HOST_AGENT_MODELS, useAgentModelSelection, type AgentModelSource } from './agent'
 import { useCloudModelSelection } from './cloud'
-import { useServerModelSelection } from './server'
+import { useServerModelSelection, useServerToolCheck } from './server'
 
 /** The texts the profile's model and option selects show. */
 export type ProfileSelectionLabels = ModelPickerLabels & {
@@ -61,6 +61,7 @@ export function useProfileModelSelection(
   const isACP = computed(() => providerKind(draft.providerID) === 'acp')
   const agent = useAgentModelSelection(draft, agents)
   const server = useServerModelSelection(draft)
+  const toolCheck = useServerToolCheck(draft)
   const availableModels = computed(() => {
     if (cloud.isCloud.value) return cloud.models.value
     return isACP.value ? agent.models.value : providerModels.value
@@ -290,6 +291,7 @@ export function useProfileModelSelection(
     retryAgentModels: agent.retry,
     serverModelState: server.state,
     retryServerModels: server.retry,
+    serverToolCheck: toolCheck.state,
     customModelSelected,
     supportsCustomModel,
     supportsThinking,

@@ -61,6 +61,7 @@ const {
   retryAgentModels,
   serverModelState,
   retryServerModels,
+  serverToolCheck,
   supportsCustomModel,
   supportsThinking,
   agentOptionControls,
@@ -386,6 +387,7 @@ async function remove() {
           v-model:thinking-level="draft.thinkingLevel"
           v-model:permission-mode="draft.harnessPermissionMode"
           :detected="knownModel !== null"
+          :tool-check="serverToolCheck"
           :capabilities="knownCapabilities"
           :output-tokens="outputTokenRecommendation"
           :thinking="supportsThinking"

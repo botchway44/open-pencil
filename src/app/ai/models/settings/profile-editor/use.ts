@@ -176,6 +176,7 @@ export function useModelProfileEditor({ profileId, keyInput, labels: ai }: Profi
     retryAgentModels: selection.retryAgentModels,
     serverModelState: selection.serverModelState,
     retryServerModels: selection.retryServerModels,
+    serverToolCheck: selection.serverToolCheck,
     supportsThinking,
     agentOptionControls: selection.agentOptionControls,
     agentOptionValue: selection.agentOptionValue,

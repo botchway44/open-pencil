@@ -513,5 +513,9 @@
   "replyTokens": "{input} на входе · {output} на выходе",
   "replyCachedTokens": "{cached} из кэша",
   "skillErrorNoDescription": "Во frontmatter файла SKILL.md нет описания.",
-  "skillErrorNoName": "Во frontmatter файла SKILL.md нет имени."
+  "skillErrorNoName": "Во frontmatter файла SKILL.md нет имени.",
+  "modelToolsChecking": "Проверяем, умеет ли эта модель вызывать инструменты…",
+  "modelToolsSupported": "Подтверждено: модель вызывает инструменты, поэтому может редактировать документ.",
+  "modelToolsUnsupported": "Эта модель не вызывает инструменты и не может редактировать документ. Для плана она всё ещё подходит; агенту дизайна нужна модель с инструментами.",
+  "modelToolsUnknown": "Не удалось проверить поддержку инструментов этой моделью. Сервер запущен?"
 }

@@ -43,7 +43,8 @@ export type OnboardingAccount =
 /** Local servers with a well-known OpenAI-compatible address. */
 export const ONBOARDING_SERVER_PRESETS = [
   { id: 'ollama', name: 'Ollama', baseURL: 'http://localhost:11434/v1' },
-  { id: 'lmstudio', name: 'LM Studio', baseURL: 'http://localhost:1234/v1' }
+  { id: 'lmstudio', name: 'LM Studio', baseURL: 'http://localhost:1234/v1' },
+  { id: 'mlx', name: 'MLX', baseURL: 'http://localhost:8080/v1' }
 ] as const
 
 export type OnboardingServerPreset = (typeof ONBOARDING_SERVER_PRESETS)[number]['id'] | 'custom'

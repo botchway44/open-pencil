@@ -3,7 +3,9 @@ import { computed, ref, watch } from 'vue'
 
 import type { ModelOption } from '@open-pencil/core/constants'
 
-import type { AIModelProfileDraft } from '@/app/ai/models'
+import type { AIModelCapability, AIModelProfileDraft } from '@/app/ai/models'
+import { profileModelID } from '@/app/ai/models/language-model'
+import { probeServerModel, type ServerModelCapabilities } from '@/app/ai/models/server/capabilities'
 import { listServerModels, serverModelsURL } from '@/app/ai/models/server/list'
 import { isTauri } from '@/app/tauri/env'
 import { tauriFetch } from '@/app/tauri/http'
@@ -88,4 +90,95 @@ export function useServerModelSelection(
   })
 
   return { models, state, retry: read }
+}
+
+/** Where finding out what the chosen model can do stands: nothing to check, checking, or what was found. */
+export type ServerToolCheck = 'idle' | 'checking' | 'supported' | 'unsupported' | 'unknown'
+
+/** Where what a server's model can do comes from, which tests replace. */
+export interface ServerCapabilitySource {
+  probe: (baseURL: string, model: string, signal: AbortSignal) => Promise<ServerModelCapabilities>
+}
+
+export const NETWORK_SERVER_CAPABILITIES: ServerCapabilitySource = {
+  probe: (baseURL, model, signal) =>
+    probeServerModel(baseURL, model, {
+      fetch: isTauri() ? tauriFetch : globalThis.fetch.bind(globalThis),
+      signal
+    })
+}
+
+function toolCheckOf(tools: boolean | null): ServerToolCheck {
+  if (tools === null) return 'unknown'
+  return tools ? 'supported' : 'unsupported'
+}
+
+/**
+ * Finds out, for the model a draft names on a server, whether it calls tools, and sets the draft's
+ * capabilities to what was found: a model that cannot call tools cannot edit the document, so its
+ * Tools switch goes off and the Design agent will not take it. A check that could not tell leaves
+ * the person's switches as they were. A later change of model or address drops an earlier check.
+ */
+export function useServerToolCheck(
+  draft: AIModelProfileDraft,
+  source: ServerCapabilitySource = NETWORK_SERVER_CAPABILITIES,
+  pauseMs = TYPING_PAUSE_MS
+) {
+  const state = ref<ServerToolCheck>('idle')
+  const target = computed(() => {
+    const model = profileModelID(draft)
+    const base = draft.providerID === 'openai-compatible' ? draft.customBaseURL.trim() : ''
+    return base && model && serverModelsURL(base) ? { base, model } : null
+  })
+  let checking = 0
+  let request: AbortController | null = null
+  let pause: ReturnType<typeof setTimeout> | undefined
+
+  function apply(found: ServerModelCapabilities): void {
+    const next = new Set<AIModelCapability>(draft.capabilities)
+    const set = (capability: AIModelCapability, has: boolean | null): void => {
+      if (has === null) return
+      if (has) next.add(capability)
+      else next.delete(capability)
+    }
+    set('tools', found.tools)
+    set('vision', found.vision)
+    draft.capabilities = [...next]
+  }
+
+  async function check(): Promise<void> {
+    const mine = ++checking
+    request?.abort()
+    const now = target.value
+    if (!now) {
+      state.value = 'idle'
+      return
+    }
+    state.value = 'checking'
+    const controller = (request = new AbortController())
+    try {
+      const found = await source.probe(now.base, now.model, controller.signal)
+      if (mine !== checking) return
+      state.value = toolCheckOf(found.tools)
+      apply(found)
+    } catch {
+      if (mine === checking) state.value = 'unknown'
+    }
+  }
+
+  watch(
+    target,
+    () => {
+      clearTimeout(pause)
+      pause = setTimeout(() => void check(), pauseMs)
+    },
+    { immediate: true }
+  )
+  tryOnScopeDispose(() => {
+    checking++
+    request?.abort()
+    clearTimeout(pause)
+  })
+
+  return { state, retry: check }
 }

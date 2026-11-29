@@ -513,5 +513,9 @@
   "replyTokens": "{input} de entrada · {output} de salida",
   "replyCachedTokens": "{cached} en caché",
   "skillErrorNoDescription": "El frontmatter de SKILL.md no tiene descripción.",
-  "skillErrorNoName": "El frontmatter de SKILL.md no tiene nombre."
+  "skillErrorNoName": "El frontmatter de SKILL.md no tiene nombre.",
+  "modelToolsChecking": "Comprobando si este modelo puede llamar a herramientas…",
+  "modelToolsSupported": "Confirmado: este modelo puede llamar a herramientas, así que puede editar el documento.",
+  "modelToolsUnsupported": "Este modelo no llama a herramientas, así que no puede editar el documento. Aún sirve para el plan; el agente de diseño necesita un modelo con herramientas.",
+  "modelToolsUnknown": "No se pudo comprobar si este modelo admite herramientas. ¿Está en marcha el servidor?"
 }

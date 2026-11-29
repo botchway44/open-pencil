@@ -513,5 +513,9 @@
   "replyTokens": "{input} wej. · {output} wyj.",
   "replyCachedTokens": "{cached} w pamięci podręcznej",
   "skillErrorNoDescription": "Frontmatter pliku SKILL.md nie ma opisu.",
-  "skillErrorNoName": "Frontmatter pliku SKILL.md nie ma nazwy."
+  "skillErrorNoName": "Frontmatter pliku SKILL.md nie ma nazwy.",
+  "modelToolsChecking": "Sprawdzanie, czy ten model potrafi wywoływać narzędzia…",
+  "modelToolsSupported": "Potwierdzono: ten model wywołuje narzędzia, więc może edytować dokument.",
+  "modelToolsUnsupported": "Ten model nie wywołuje narzędzi, więc nie może edytować dokumentu. Nadal nadaje się do planowania; agent projektowy potrzebuje modelu z narzędziami.",
+  "modelToolsUnknown": "Nie udało się sprawdzić obsługi narzędzi przez ten model. Czy serwer działa?"
 }
