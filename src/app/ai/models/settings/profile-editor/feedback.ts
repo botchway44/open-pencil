@@ -22,7 +22,12 @@ export function useModelProfileFeedback(
     modelID: profile.draft.modelID,
     customModelID: profile.draft.customModelID,
     baseURL: profile.draft.customBaseURL,
-    credential: Boolean(keyInput.value.trim() || profile.hasExistingKey.value),
+    // OpenAI- and Anthropic-compatible servers may take no key, so none is asked for.
+    credential: Boolean(
+      keyInput.value.trim() ||
+      profile.hasExistingKey.value ||
+      profile.draft.providerID.endsWith('-compatible')
+    ),
     cloudWorkspace: profile.draft.cloudWorkspaceId ?? '',
     tools: (profile.knownModel.value
       ? profile.knownCapabilities.value

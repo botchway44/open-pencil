@@ -10,7 +10,7 @@ import {
   type ModelConfig
 } from '@/app/ai/models/language-model'
 import { isLocalServerURL, LocalServerError, startLocalServer } from '@/app/ai/models/local/server'
-import { isLoopbackURL, LOCAL_SERVER_KEY } from '@/app/ai/models/server/loopback'
+import { LOCAL_SERVER_KEY } from '@/app/ai/models/server/loopback'
 import { cloudCreditRefusal } from '@/app/ai/providers/openpencil/failure'
 import { OPENPENCIL_AI_PROVIDER } from '@/app/ai/providers/openpencil/provider'
 import type { ModelProviderRuntime } from '@/app/ai/providers/types'
@@ -49,7 +49,7 @@ function isSignInOnly(providerID: ModelConfig['providerID']): boolean {
 }
 
 function validateConfig(config: ModelConfig): ProviderConnectionTestFailureReason | null {
-  const keyless = isCompatibleProvider(config.providerID) && isLoopbackURL(config.customBaseURL)
+  const keyless = isCompatibleProvider(config.providerID)
   if (!config.apiKey.trim() && !keyless) {
     return isSignInOnly(config.providerID) ? 'missing-sign-in' : 'missing-api-key'
   }
@@ -133,7 +133,7 @@ export async function testProviderConnection(
 ): Promise<ProviderConnectionTestResult> {
   const invalidReason = validateConfig(config)
   if (invalidReason) return { ok: false, reason: invalidReason }
-  const keyless = isCompatibleProvider(config.providerID) && isLoopbackURL(config.customBaseURL)
+  const keyless = isCompatibleProvider(config.providerID)
   const sent = keyless && !config.apiKey.trim() ? { ...config, apiKey: LOCAL_SERVER_KEY } : config
 
   try {

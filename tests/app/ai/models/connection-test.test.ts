@@ -62,11 +62,22 @@ describe('testProviderConnection on a server on this computer', () => {
     expect(sent).toEqual(['Bearer local'])
   })
 
-  test('still asks for a key from a server that is not on this computer', async () => {
-    expect(await testProviderConnection(server('https://llm.example.com/v1'))).toEqual({
-      ok: false,
-      reason: 'missing-api-key'
+  test('does not ask for a key from any server of one’s own, only from a provider that sells access', async () => {
+    const answer = Response.json({
+      id: 'x',
+      object: 'chat.completion',
+      created: 0,
+      model: 'm',
+      choices: [{ index: 0, message: { role: 'assistant', content: 'OK' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }
     })
+    const remote = await testProviderConnection(server('https://llm.example.com/v1'), {
+      fetch: async () => answer.clone()
+    })
+    expect(remote).toEqual({ ok: true })
+    expect(
+      await testProviderConnection({ ...server('https://api.openai.com/v1'), providerID: 'openai' })
+    ).toEqual({ ok: false, reason: 'missing-api-key' })
   })
 
   test('says llama.cpp is missing when the app’s own server cannot start for that', async () => {
