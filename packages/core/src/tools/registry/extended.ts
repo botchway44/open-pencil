@@ -57,7 +57,6 @@ import type { ToolDef } from '#core/tools/schema'
 import { getStatuses, setStatus } from '#core/tools/statuses'
 import {
   arrangeNodes,
-  cloneNodes,
   flattenNodes,
   groupNodes,
   nodeAncestors,
@@ -142,7 +141,6 @@ export const EXTENDED_TOOLS: ToolDef[] = [
   setBlend,
   setImageFill,
   // Structure (advanced)
-  cloneNodes,
   groupNodes,
   ungroupNodes,
   flattenNodes,
