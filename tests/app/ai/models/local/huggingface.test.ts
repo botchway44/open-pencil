@@ -83,3 +83,38 @@ describe('listing the files of a repository', () => {
     expect(repo.projector).toBeNull()
   })
 })
+
+describe('MLX models on Hugging Face', () => {
+  test('searches the MLX filter', async () => {
+    const seen: { url?: string } = {}
+    await searchHub('qwen', { fetch: answering([], seen) }, 'mlx')
+    expect(seen.url).toContain('filter=mlx')
+  })
+
+  test('offers a repository as one model, its files fetched with the weights last', async () => {
+    const tree = [
+      { type: 'file', path: 'model.safetensors', size: 800 },
+      { type: 'file', path: 'config.json', size: 5 },
+      { type: 'file', path: 'tokenizer.json', size: 70 },
+      { type: 'file', path: 'README.md', size: 9 },
+      { type: 'file', path: '.gitattributes', size: 1 },
+      { type: 'file', path: 'modeling_x.py', size: 40 }
+    ]
+    const repo = await listHubRepo('mlx-community/Qwen-4bit', { fetch: answering(tree) }, 'mlx')
+    expect(repo.files).toEqual([{ name: 'Qwen-4bit', bytes: 875 }])
+    expect(repo.bundle?.map((file) => file.name)).toEqual([
+      'config.json',
+      'tokenizer.json',
+      'model.safetensors'
+    ])
+  })
+
+  test('offers nothing for a repository that is not a whole MLX model', async () => {
+    const tree = [{ type: 'file', path: 'config.json', size: 5 }]
+    expect(await listHubRepo('o/r', { fetch: answering(tree) }, 'mlx')).toEqual({
+      files: [],
+      projector: null
+    })
+  })
+})
+

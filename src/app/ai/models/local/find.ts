@@ -13,7 +13,8 @@ import {
   searchHub,
   type HubFile,
   type HubModel,
-  type HubRepoFiles
+  type HubRepoFiles,
+  type ModelFormat
 } from '@/app/ai/models/local/huggingface'
 import { resolveHuggingFaceToken } from '@/app/settings/credentials/media'
 import { isTauri } from '@/app/tauri/env'
@@ -30,8 +31,8 @@ export interface FileDownload {
 
 /** Where the finder reads Hugging Face and downloads from, which tests replace. */
 export interface FinderSource {
-  search: (query: string, signal: AbortSignal) => Promise<HubModel[]>
-  files: (repo: string, signal: AbortSignal) => Promise<HubRepoFiles>
+  search: (query: string, signal: AbortSignal, format: ModelFormat) => Promise<HubModel[]>
+  files: (repo: string, signal: AbortSignal, format: ModelFormat) => Promise<HubRepoFiles>
   download: (
     repo: string,
     file: string,
@@ -49,8 +50,8 @@ async function hub(signal: AbortSignal) {
 }
 
 export const HUGGING_FACE_SOURCE: FinderSource = {
-  search: async (query, signal) => searchHub(query, await hub(signal)),
-  files: async (repo, signal) => listHubRepo(repo, await hub(signal)),
+  search: async (query, signal, format) => searchHub(query, await hub(signal), format),
+  files: async (repo, signal, format) => listHubRepo(repo, await hub(signal), format),
   download: async (repo, file, onProgress) =>
     downloadLocalModel(repo, file, {
       token: (await resolveHuggingFaceToken()) ?? undefined,
@@ -69,12 +70,16 @@ export function useModelFinder(
   source: FinderSource = HUGGING_FACE_SOURCE
 ) {
   const query = ref('')
+  /** GGUF runs on llama.cpp; MLX runs on Apple silicon through `mlx-lm`. */
+  const format = ref<ModelFormat>('gguf')
   const results = ref<HubModel[]>([])
   const searchState = ref<FinderState>('idle')
   const chosen = ref<HubModel | null>(null)
   const files = ref<HubFile[]>([])
   /** Fetched with a model, so the model can read images. */
   const projector = ref<HubFile | null>(null)
+  /** The files of an MLX model, which is downloaded whole; `files` then holds the one model. */
+  const bundle = ref<HubFile[] | null>(null)
   const filesState = ref<FinderState>('idle')
   const downloads = reactive<Record<string, FileDownload>>({})
   let reading = 0
@@ -87,6 +92,7 @@ export function useModelFinder(
     chosen.value = null
     files.value = []
     projector.value = null
+    bundle.value = null
     filesState.value = 'idle'
     if (!query.value.trim()) {
       results.value = []
@@ -95,7 +101,7 @@ export function useModelFinder(
     }
     searchState.value = 'loading'
     try {
-      const found = await source.search(query.value, controller.signal)
+      const found = await source.search(query.value, controller.signal, format.value)
       if (mine !== reading) return
       results.value = found
       searchState.value = 'ready'
@@ -113,16 +119,18 @@ export function useModelFinder(
     chosen.value = model
     files.value = []
     projector.value = null
+    bundle.value = null
     if (!model) {
       filesState.value = 'idle'
       return
     }
     filesState.value = 'loading'
     try {
-      const listed = await source.files(model.id, controller.signal)
+      const listed = await source.files(model.id, controller.signal, format.value)
       if (mine !== reading) return
       files.value = listed.files
       projector.value = listed.projector
+      bundle.value = listed.bundle ?? null
       filesState.value = 'ready'
     } catch {
       if (mine !== reading) return
@@ -137,8 +145,33 @@ export function useModelFinder(
     const id = downloadedModelID(repo, file.name)
     if (downloads[id]?.state !== 'downloading') return
     stopped.add(id)
+    if (bundle.value) {
+      // Whichever file is coming now stops; the rest are never started.
+      for (const part of bundle.value) await source.cancel(repo, part.name)
+      return
+    }
     await source.cancel(repo, file.name)
     if (projector.value) await source.cancel(repo, projector.value.name)
+  }
+
+  /** Fetches each file of an MLX model one after the other as one bar; the model is the repository. */
+  async function downloadBundle(
+    repo: string,
+    id: string,
+    parts: HubFile[],
+    total: number
+  ): Promise<string> {
+    let finished = 0
+    for (const part of parts) {
+      if (stopped.has(id)) throw new LocalModelDownloadError('cancelled')
+      const before = finished
+      await source.download(repo, part.name, ({ received }) => {
+        downloads[id] = { state: 'downloading', received: before + received, total }
+      })
+      finished += part.bytes
+      downloads[id] = { state: 'downloading', received: finished, total }
+    }
+    return repo
   }
 
   async function download(repo: string, file: HubFile): Promise<void> {
@@ -147,9 +180,11 @@ export function useModelFinder(
     stopped.delete(id)
     downloads[id] = { state: 'downloading', received: 0, total: file.bytes }
     try {
-      const modelID = await source.download(repo, file.name, ({ received, total }) => {
-        downloads[id] = { state: 'downloading', received, total: total || file.bytes }
-      })
+      const modelID = bundle.value
+        ? await downloadBundle(repo, id, bundle.value, file.bytes)
+        : await source.download(repo, file.name, ({ received, total }) => {
+            downloads[id] = { state: 'downloading', received, total: total || file.bytes }
+          })
       // A model that reads images is no use without its projector, so it comes too.
       if (stopped.has(id)) throw new LocalModelDownloadError('cancelled')
       if (projector.value) await source.download(repo, projector.value.name, () => undefined)
@@ -172,6 +207,7 @@ export function useModelFinder(
 
   return {
     query,
+    format,
     results,
     searchState,
     chosen,

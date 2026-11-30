@@ -164,4 +164,35 @@ describe('the model finder', () => {
     expect(cancelled).toEqual(['small-Q4.gguf'])
     expect(finder.downloads[id]).toBeUndefined()
   })
+
+  test('downloads an MLX model file by file as one bar, and hands the repository on', async () => {
+    const bundle = [
+      { name: 'config.json', bytes: 10 },
+      { name: 'model.safetensors', bytes: 90 }
+    ]
+    const got: string[] = []
+    const fetched: string[] = []
+    const finder = useModelFinder(
+      (id) => got.push(id),
+      source({
+        files: async () => ({ files: [{ name: 'small-4bit', bytes: 100 }], projector: null, bundle }),
+        download: async (repo, name, onProgress) => {
+          fetched.push(name)
+          onProgress({ received: name === 'config.json' ? 10 : 45, total: 0 })
+          return `${repo}/${name}`
+        }
+      })
+    )
+    finder.format.value = 'mlx'
+    await finder.choose(model)
+    await finder.download(model.id, { name: 'small-4bit', bytes: 100 })
+    expect(fetched).toEqual(['config.json', 'model.safetensors'])
+    expect(got).toEqual([model.id])
+    expect(finder.downloads['unsloth/small-GGUF/small-4bit']).toEqual({
+      state: 'done',
+      received: 100,
+      total: 100
+    })
+  })
 })
+

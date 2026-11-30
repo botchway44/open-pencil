@@ -57,7 +57,7 @@ fn target(root: &Path, repo: &str, file: &str) -> Result<(PathBuf, String), &'st
     if !plain_name(owner)
         || !plain_name(name)
         || !segments.iter().all(|part| plain_name(part))
-        || !is_gguf(base)
+        || !(is_gguf(base) || super::mlx::is_model_file(base))
     {
         return Err("invalid");
     }
@@ -67,7 +67,8 @@ fn target(root: &Path, repo: &str, file: &str) -> Result<(PathBuf, String), &'st
     ))
 }
 
-/// A model file, or the vision projector that goes beside it: both are `.gguf` files.
+/// A model file, or the vision projector that goes beside it: both are `.gguf` files. A file of an
+/// MLX model is checked apart, by `mlx::is_model_file`.
 fn is_gguf(name: &str) -> bool {
     !name.starts_with('.') && name.to_ascii_lowercase().ends_with(".gguf")
 }
@@ -228,6 +229,19 @@ mod tests {
         // A file in a folder of the repository lands beside the others, not in a folder of its own.
         let (nested, _) = target(root, "a/b", "Q4/model.gguf").unwrap();
         assert_eq!(nested, root.join("a/b/model.gguf"));
+    }
+
+    #[test]
+    fn takes_the_files_of_an_mlx_model_beside_each_other() {
+        let root = Path::new("/models");
+        let (path, id) = target(root, "mlx-community/Qwen-4bit", "config.json").unwrap();
+        assert_eq!(path, root.join("mlx-community/Qwen-4bit/config.json"));
+        assert_eq!(id, "mlx-community/Qwen-4bit/config.json");
+        assert!(target(root, "mlx-community/Qwen-4bit", "model.safetensors").is_ok());
+        assert_eq!(
+            target(root, "mlx-community/Qwen-4bit", "modeling.py"),
+            Err("invalid")
+        );
     }
 
     #[test]

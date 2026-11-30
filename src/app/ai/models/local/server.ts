@@ -41,7 +41,17 @@ export function isLocalServerURL(baseURL: string): boolean {
 const listSchema = v.object({
   root: v.string(),
   serverInstalled: v.boolean(),
-  models: v.array(v.object({ id: v.string(), name: v.string(), bytes: v.number() }))
+  /** Whether `mlx_lm.server` is installed, which runs the MLX models. */
+  mlxInstalled: v.optional(v.boolean(), false),
+  models: v.array(
+    v.object({
+      id: v.string(),
+      name: v.string(),
+      bytes: v.number(),
+      /** A GGUF file runs on llama.cpp, an MLX folder on `mlx_lm.server`. */
+      kind: v.optional(v.picklist(['gguf', 'mlx']), 'gguf')
+    })
+  )
 })
 
 export type LocalModels = v.InferOutput<typeof listSchema>
@@ -61,14 +71,18 @@ export async function listLocalModels(): Promise<LocalModels> {
   }
 }
 
-/** The models as the picker lists them, each named by its path in the folder and sized for choosing. */
+/**
+ * The models as the picker lists them, each named by its path in the folder and sized for choosing.
+ * Only the models a server here can run are listed: GGUF ones need llama.cpp, MLX ones `mlx-lm`.
+ */
 export async function localModelOptions(): Promise<ModelOption[]> {
-  const { models, serverInstalled } = await listLocalModels()
-  if (!serverInstalled) throw new LocalServerError('missing-server')
-  if (models.length === 0) throw new LocalServerError('no-such-model')
-  return models.map((model) => ({
+  const { models, serverInstalled, mlxInstalled } = await listLocalModels()
+  if (!serverInstalled && !mlxInstalled) throw new LocalServerError('missing-server')
+  const runnable = models.filter((model) => (model.kind === 'mlx' ? mlxInstalled : serverInstalled))
+  if (runnable.length === 0) throw new LocalServerError('no-such-model')
+  return runnable.map((model) => ({
     id: model.id,
-    name: `${model.name} · ${(model.bytes / 1e9).toFixed(1)} GB`
+    name: `${model.name}${model.kind === 'mlx' ? ' · MLX' : ''} · ${(model.bytes / 1e9).toFixed(1)} GB`
   }))
 }
 

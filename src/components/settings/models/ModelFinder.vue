@@ -35,7 +35,17 @@ const TOKENS_URL = 'https://huggingface.co/settings/tokens'
 const open = ref(false)
 const tokenInput = ref('')
 const finder = useModelFinder((id) => emit('downloaded', id))
-const { query, results, searchState, chosen, files, filesState, downloads } = finder
+const { query, format, results, searchState, chosen, files, filesState, downloads } = finder
+
+/** MLX runs on Apple silicon only, so only a Mac is offered the choice. */
+const offersMLX = typeof navigator !== 'undefined' && navigator.userAgent.includes('Macintosh')
+const FORMATS = ['gguf', 'mlx'] as const
+
+function chooseFormat(next: (typeof FORMATS)[number]): void {
+  if (format.value === next) return
+  format.value = next
+  if (query.value.trim()) void finder.search()
+}
 
 onMounted(() => void refreshMediaCredentials())
 
@@ -83,6 +93,19 @@ async function saveToken(): Promise<void> {
     >
       <template v-if="!chosen">
         <p class="text-xs text-muted">{{ ai.findModelsHint({ service: SERVICE }) }}</p>
+        <div v-if="offersMLX" class="flex gap-1" role="group" aria-label="GGUF or MLX">
+          <AppButton
+            v-for="option in FORMATS"
+            :key="option"
+            :variant="format === option ? 'solid' : 'outline'"
+            size="xs"
+            :aria-pressed="format === option"
+            :data-test-id="`model-finder-format-${option}`"
+            @click="chooseFormat(option)"
+          >
+            {{ option === 'gguf' ? 'GGUF' : 'MLX' }}
+          </AppButton>
+        </div>
         <form class="flex gap-2" @submit.prevent="finder.search()">
           <ProviderSettingsInput
             v-model="query"

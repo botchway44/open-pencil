@@ -45,6 +45,21 @@ describe('local models', () => {
     ])
   })
 
+  test('lists an MLX model, marked, when mlx-lm is installed, and hides it when it is not', async () => {
+    const models = [
+      { id: 'mlx-community/Qwen-4bit', name: 'Qwen-4bit', bytes: 868_000_000, kind: 'mlx' },
+      { id: 'google/gemma/gemma-q4.gguf', name: 'gemma-q4', bytes: 2_000_000_000, kind: 'gguf' }
+    ]
+    await mockTauriIPC(() => ({ ...folder(models, false), mlxInstalled: true }))
+    expect(await localModelOptions()).toEqual([
+      { id: 'mlx-community/Qwen-4bit', name: 'Qwen-4bit · MLX · 0.9 GB' }
+    ])
+    await mockTauriIPC(() => ({ ...folder(models, true), mlxInstalled: false }))
+    expect((await localModelOptions()).map((option) => option.id)).toEqual([
+      'google/gemma/gemma-q4.gguf'
+    ])
+  })
+
   test('says llama.cpp is missing before anything else when it is not installed', async () => {
     await mockTauriIPC(() => folder([{ id: 'a/b/c.gguf', name: 'c', bytes: 1 }], false))
     await expect(localModelOptions()).rejects.toMatchObject({ reason: 'missing-server' })
@@ -96,10 +111,11 @@ describe('notices', () => {
   }
 
   test('say how to get the server, and where models go', () => {
-    expect(llamaCppMissing(labels)).toBe('llama.cpp|brew install llama.cpp')
-    expect(localListNotice('missing-server', labels)).toBe('llama.cpp|brew install llama.cpp')
+    const missing = 'llama.cpp / mlx-lm|brew install llama.cpp   or   uv tool install mlx-lm'
+    expect(llamaCppMissing(labels)).toBe(missing)
+    expect(localListNotice('missing-server', labels)).toBe(missing)
     expect(localListNotice('no-such-model', labels)).toBe(
-      'GGUF|~/.lmstudio/models|Yogurt, LM Studio'
+      'GGUF / MLX|~/.lmstudio/models|Yogurt, LM Studio'
     )
     expect(localListNotice('exited', labels)).toBe('failed')
   })

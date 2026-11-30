@@ -4,7 +4,10 @@ const HUB = 'https://huggingface.co'
 const SEARCH_LIMIT = 20
 const DEADLINE_MS = 15_000
 
-/** A repository of GGUF models, as search lists it. */
+/** What a model is stored as: GGUF runs on llama.cpp, MLX on Apple silicon through `mlx-lm`. */
+export type ModelFormat = 'gguf' | 'mlx'
+
+/** A repository of GGUF or MLX models, as search lists it. */
 export interface HubModel {
   id: string
   downloads: number
@@ -54,12 +57,16 @@ async function getJSON(
   return response.json()
 }
 
-/** Repositories of GGUF models matching the words, the most downloaded first. */
-export async function searchHub(query: string, options: HubOptions): Promise<HubModel[]> {
+/** Repositories of GGUF (or MLX) models matching the words, the most downloaded first. */
+export async function searchHub(
+  query: string,
+  options: HubOptions,
+  format: ModelFormat = 'gguf'
+): Promise<HubModel[]> {
   const words = query.trim()
   if (!words) return []
   const url =
-    `${HUB}/api/models?search=${encodeURIComponent(words)}&filter=gguf&sort=downloads&direction=-1` +
+    `${HUB}/api/models?search=${encodeURIComponent(words)}&filter=${format}&sort=downloads&direction=-1` +
     `&limit=${SEARCH_LIMIT}&expand[]=gated&expand[]=downloads`
   return v
     .parse(searchSchema, await getJSON(url, options))
@@ -77,11 +84,47 @@ export interface HubRepoFiles {
   files: HubFile[]
   /** The smallest projector, present only for a model that can read images. */
   projector: HubFile | null
+  /**
+   * An MLX model is a folder of files, all needed: these, the weights last, so the model shows up
+   * only once they are all there. Its one `files` entry stands for the whole and holds its size.
+   */
+  bundle?: HubFile[]
 }
 
+/** The files of an MLX repository that make it run: weights, tokenizer, config and templates. */
+const isMLXFile = (name: string): boolean =>
+  !name.includes('/') &&
+  !name.startsWith('.') &&
+  name.toLowerCase() !== 'readme.md' &&
+  /\.(safetensors|json|txt|model|jinja|tiktoken)$/i.test(name)
+
 /** The model files of a repository, smallest first, which suits the computers that have little memory. */
-export async function listHubRepo(repo: string, options: HubOptions): Promise<HubRepoFiles> {
+export async function listHubRepo(
+  repo: string,
+  options: HubOptions,
+  format: ModelFormat = 'gguf'
+): Promise<HubRepoFiles> {
   const tree = v.parse(treeSchema, await getJSON(`${HUB}/api/models/${repo}/tree/main`, options))
+  if (format === 'mlx') {
+    const bundle = tree
+      .filter((entry) => entry.type === 'file' && isMLXFile(entry.path))
+      .map((entry) => ({ name: entry.path, bytes: entry.size }))
+      // Weights come last: before them the folder is not yet a model, and no one can start it.
+      .toSorted(
+        (a, b) =>
+          Number(a.name.endsWith('.safetensors')) - Number(b.name.endsWith('.safetensors')) ||
+          a.bytes - b.bytes
+      )
+    const hasWeights = bundle.some((file) => file.name.endsWith('.safetensors'))
+    const hasConfig = bundle.some((file) => file.name === 'config.json')
+    if (!hasWeights || !hasConfig) return { files: [], projector: null }
+    const total = bundle.reduce((sum, file) => sum + file.bytes, 0)
+    return {
+      files: [{ name: repo.split('/').at(-1) ?? repo, bytes: total }],
+      projector: null,
+      bundle
+    }
+  }
   const named = tree
     .filter((entry) => entry.type === 'file' && isGGUF(entry.path) && !isSplit(entry.path))
     .map((entry) => ({ name: entry.path, bytes: entry.size }))

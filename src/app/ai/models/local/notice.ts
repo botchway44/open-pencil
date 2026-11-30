@@ -7,9 +7,12 @@ export interface LocalServerLabels {
   localModelsNone: (values: { format: string; folder: string; apps: string }) => string
 }
 
-/** llama.cpp runs the models; Homebrew is how it is installed on a Mac. */
+/** llama.cpp or MLX runs the models; Homebrew and `uv` are how they are installed on a Mac. */
 export function llamaCppMissing(labels: Pick<LocalServerLabels, 'localServerMissing'>): string {
-  return labels.localServerMissing({ program: 'llama.cpp', command: 'brew install llama.cpp' })
+  return labels.localServerMissing({
+    program: 'llama.cpp / mlx-lm',
+    command: 'brew install llama.cpp   or   uv tool install mlx-lm'
+  })
 }
 
 /** Why the models on this computer could not be listed. */
@@ -17,7 +20,7 @@ export function localListNotice(reason: LocalServerFailure, labels: LocalServerL
   if (reason === 'missing-server') return llamaCppMissing(labels)
   return reason === 'no-such-model'
     ? labels.localModelsNone({
-        format: 'GGUF',
+        format: 'GGUF / MLX',
         folder: '~/.lmstudio/models',
         apps: 'Yogurt, LM Studio'
       })

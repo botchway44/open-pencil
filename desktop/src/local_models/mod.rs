@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 pub mod download;
+pub mod mlx;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -30,9 +31,18 @@ fn models_root() -> Option<PathBuf> {
     std::env::home_dir().map(|home| home.join(".lmstudio").join("models"))
 }
 
+/// How a model runs: a GGUF file on llama.cpp, or an MLX folder on `mlx_lm.server`.
+#[derive(Serialize, Debug, PartialEq, Eq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Gguf,
+    Mlx,
+}
+
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalModel {
+    kind: Kind,
     /// The file's path inside the models folder, with `/`, which names the model to start.
     id: String,
     /// The file's name without `.gguf`.
@@ -46,6 +56,8 @@ pub struct LocalModels {
     root: String,
     /// Whether `llama-server` is installed, so the frontend can say how to get it before a model is chosen.
     server_installed: bool,
+    /// Whether `mlx_lm.server` is installed, which runs the MLX models.
+    mlx_installed: bool,
     models: Vec<LocalModel>,
 }
 
@@ -71,11 +83,24 @@ fn scan(dir: &Path, prefix: &str, depth: usize, found: &mut Vec<LocalModel>) {
             format!("{prefix}/{name}")
         };
         if meta.is_dir() {
+            // `<publisher>/<model>` holding a whole MLX model is that model, not a place to look in.
+            if depth == 1 {
+                if let Some(bytes) = mlx::model_bytes(&entry.path()) {
+                    found.push(LocalModel {
+                        kind: Kind::Mlx,
+                        id,
+                        name,
+                        bytes,
+                    });
+                    continue;
+                }
+            }
             if depth + 1 < SCAN_DEPTH {
                 scan(&entry.path(), &id, depth + 1, found);
             }
         } else if meta.is_file() && is_model_file(&name) {
             found.push(LocalModel {
+                kind: Kind::Gguf,
                 name: name
                     .trim_end_matches(".gguf")
                     .trim_end_matches(".GGUF")
@@ -125,30 +150,46 @@ fn list_models(root: &Path) -> Vec<LocalModel> {
     found
 }
 
-/// The file a model id names, only when it is a `.gguf` inside the models folder: no absolute
-/// path, no `..`, and nothing a link leads out of the folder with.
-fn resolve_model(root: &Path, id: &str) -> Result<PathBuf, &'static str> {
+/// What a model id names: a `.gguf` file, or an MLX model's folder.
+#[derive(Debug, PartialEq, Eq)]
+struct Resolved {
+    kind: Kind,
+    path: PathBuf,
+}
+
+/// The model an id names, only when it is inside the models folder: a `.gguf` file, or a whole MLX
+/// model's `<publisher>/<model>` folder. No absolute path, no `..`, and nothing a link leads out of
+/// the folder with.
+fn resolve_model(root: &Path, id: &str) -> Result<Resolved, &'static str> {
     let relative = Path::new(id);
-    let plain = !id.is_empty()
-        && relative
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
-        && is_model_file(
-            &relative
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-        );
+    let names: Vec<String> = relative
+        .components()
+        .filter_map(|part| match part {
+            Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
+    let plain = !id.is_empty() && names.len() == relative.components().count();
+    let kind = match names.last() {
+        Some(last) if is_model_file(last) => Kind::Gguf,
+        Some(_) if names.len() == 2 => Kind::Mlx,
+        _ => return Err("no-such-model"),
+    };
     if !plain {
         return Err("no-such-model");
     }
-    let file = root
+    let path = root
         .join(relative)
         .canonicalize()
         .map_err(|_| "no-such-model")?;
     let root = root.canonicalize().map_err(|_| "no-such-model")?;
-    if file.starts_with(&root) && file.is_file() {
-        Ok(file)
+    let inside = path.starts_with(&root);
+    let whole = match kind {
+        Kind::Gguf => path.is_file(),
+        Kind::Mlx => path.is_dir() && mlx::model_bytes(&path).is_some(),
+    };
+    if inside && whole {
+        Ok(Resolved { kind, path })
     } else {
         Err("no-such-model")
     }
@@ -175,7 +216,8 @@ impl LocalServer {
         &self,
         program: &Path,
         model: &str,
-        file: &Path,
+        target: &Resolved,
+        root: &Path,
     ) -> Result<bool, &'static str> {
         let mut slot = self.0.lock().map_err(|_| "exited")?;
         if let Some(running) = slot.as_mut() {
@@ -187,23 +229,38 @@ impl LocalServer {
             *slot = None;
         }
         let mut command = Command::new(program);
-        command.arg("-m").arg(file);
-        if let Some(projector) = projector_for(file) {
-            command.arg("--mmproj").arg(projector);
+        match target.kind {
+            Kind::Gguf => {
+                command.arg("-m").arg(&target.path);
+                if let Some(projector) = projector_for(&target.path) {
+                    command.arg("--mmproj").arg(projector);
+                }
+                command
+                    .args(["--host", "127.0.0.1", "--port", &PORT.to_string()])
+                    // Without its own chat template the server cannot hand a model's tool calls back.
+                    // One conversation at a time, so the whole window is that conversation's, not a quarter of it.
+                    .args([
+                        "--jinja",
+                        "-c",
+                        CONTEXT_TOKENS,
+                        "-np",
+                        "1",
+                        "--alias",
+                        model,
+                    ]);
+            }
+            // Started in the models folder and given the model's id as its path there, so the id the
+            // chat sends is the very name the server runs: any other name it would look up online.
+            Kind::Mlx => {
+                command.current_dir(root).arg("--model").arg(model).args([
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    &PORT.to_string(),
+                ]);
+            }
         }
         let child = command
-            .args(["--host", "127.0.0.1", "--port", &PORT.to_string()])
-            // Without its own chat template the server cannot hand a model's tool calls back.
-            // One conversation at a time, so the whole window is that conversation's, not a quarter of it.
-            .args([
-                "--jinja",
-                "-c",
-                CONTEXT_TOKENS,
-                "-np",
-                "1",
-                "--alias",
-                model,
-            ])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(log_file())
@@ -243,6 +300,7 @@ pub fn local_models_list() -> Result<LocalModels, String> {
     let _ = std::fs::create_dir_all(&root);
     Ok(LocalModels {
         server_installed: which::which("llama-server").is_ok(),
+        mlx_installed: mlx::find_server().is_some(),
         models: list_models(&root),
         root: root.to_string_lossy().into_owned(),
     })
@@ -260,9 +318,13 @@ pub async fn local_server_start(
         return Err("disabled".into());
     }
     let root = models_root().ok_or("no-such-model")?;
-    let file = resolve_model(&root, &model)?;
-    let program = which::which("llama-server").map_err(|_| "missing-server")?;
-    server.ensure_started(&program, &model, &file)?;
+    let target = resolve_model(&root, &model)?;
+    let program = match target.kind {
+        Kind::Gguf => which::which("llama-server").ok(),
+        Kind::Mlx => mlx::find_server(),
+    }
+    .ok_or("missing-server")?;
+    server.ensure_started(&program, &model, &target, &root)?;
 
     let client = reqwest::Client::new();
     let health = format!("http://127.0.0.1:{PORT}/health");
@@ -371,6 +433,37 @@ mod tests {
     }
 
     #[test]
+    fn lists_a_whole_mlx_model_by_its_folder_and_resolves_it() {
+        let root = tree(&[
+            "mlx-community/Qwen-4bit/config.json",
+            "mlx-community/Qwen-4bit/model.safetensors",
+            "mlx-community/Qwen-4bit/tokenizer.json",
+            "mlx-community/Half/config.json",
+            "google/gemma/gemma-q4.gguf",
+        ]);
+        let listed = list_models(&root);
+        let mlx: Vec<_> = listed.iter().filter(|m| m.kind == Kind::Mlx).collect();
+        assert_eq!(mlx.len(), 1);
+        assert_eq!(
+            (mlx[0].id.as_str(), mlx[0].name.as_str()),
+            ("mlx-community/Qwen-4bit", "Qwen-4bit")
+        );
+        assert_eq!(listed.len(), 2, "a folder with no weights is not listed");
+        let resolved = resolve_model(&root, "mlx-community/Qwen-4bit").unwrap();
+        assert_eq!(resolved.kind, Kind::Mlx);
+        assert_eq!(
+            resolve_model(&root, "mlx-community/Half"),
+            Err("no-such-model")
+        );
+        assert_eq!(
+            resolve_model(&root, "mlx-community/../google"),
+            Err("no-such-model")
+        );
+        assert_eq!(resolve_model(&root, "mlx-community"), Err("no-such-model"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn a_missing_folder_has_no_models() {
         assert!(list_models(Path::new("/open-pencil-no-such-folder")).is_empty());
     }
@@ -414,9 +507,59 @@ mod tests {
         let result = server.ensure_started(
             Path::new("/open-pencil/no-llama-server"),
             "m.gguf",
-            Path::new("/x"),
+            &Resolved {
+                kind: Kind::Gguf,
+                path: PathBuf::from("/x"),
+            },
+            Path::new("/"),
         );
         assert_eq!(result, Err("missing-server"));
         assert!(!server.alive("m.gguf"));
+    }
+
+    /// Runs the real server on a real model: `cargo test -- --ignored mlx_server`.
+    #[test]
+    #[ignore = "needs mlx_lm.server and an MLX model in the models folder"]
+    fn mlx_server_starts_on_a_model_in_the_folder() {
+        let root = models_root().unwrap();
+        let id = list_models(&root)
+            .into_iter()
+            .find(|m| m.kind == Kind::Mlx)
+            .expect("an MLX model in the models folder")
+            .id;
+        let target = resolve_model(&root, &id).unwrap();
+        let server = LocalServer::default();
+        let program = mlx::find_server().expect("mlx_lm.server");
+        assert_eq!(
+            server.ensure_started(&program, &id, &target, &root),
+            Ok(true)
+        );
+        assert_eq!(
+            server.ensure_started(&program, &id, &target, &root),
+            Ok(false)
+        );
+        let health = format!("http://127.0.0.1:{PORT}/health");
+        let mut ready = false;
+        for _ in 0..120 {
+            if std::process::Command::new("curl")
+                .args(["-sf", "-m", "2", &health])
+                .output()
+                .is_ok_and(|out| out.status.success())
+            {
+                ready = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let chat = std::process::Command::new("curl")
+            .args(["-s", "-m", "60", &format!("http://127.0.0.1:{PORT}/v1/chat/completions"),
+                "-H", "content-type: application/json", "-d",
+                &format!(r#"{{"model":"{id}","messages":[{{"role":"user","content":"Say hi"}}],"max_tokens":8}}"#)])
+            .output()
+            .unwrap();
+        let body = String::from_utf8_lossy(&chat.stdout).into_owned();
+        server.stop();
+        assert!(ready, "the server never answered /health");
+        assert!(body.contains("\"choices\""), "no reply: {body}");
     }
 }
