@@ -1,0 +1,1 @@
+- The AI chat can duplicate a layer, instead of failing with an `<Instance>` error (#1).
