@@ -2,9 +2,10 @@
 //! it. A model already there is not downloaded again, and one that stopped part way carries on
 //! from where it stopped.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -19,9 +20,10 @@ const PROGRESS_EVENT: &str = "local-model-download";
 /// Often enough for a smooth bar, rarely enough not to flood the window.
 const REPORT_EVERY: Duration = Duration::from_millis(250);
 
-/// The models being downloaded now, so one is never fetched twice at once.
+/// The models being downloaded now, so one is never fetched twice at once, each with the flag
+/// that stops it.
 #[derive(Default)]
-pub struct Downloads(Mutex<HashSet<String>>);
+pub struct Downloads(Mutex<HashMap<String, Arc<AtomicBool>>>);
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -82,7 +84,7 @@ fn is_present(dest: &Path) -> bool {
 }
 
 /// Downloads a model file and answers with its id once it is in the folder, at once when it
-/// already is. The `Err` is one of `invalid`, `busy`, `gated` (the model needs a Hugging Face
+/// already is. The `Err` is one of `invalid`, `busy`, `cancelled`, `gated` (the model needs a Hugging Face
 /// account that accepted its license), `not-found`, `network` and `disk`.
 #[tauri::command]
 pub async fn local_model_download(
@@ -97,14 +99,35 @@ pub async fn local_model_download(
     if is_present(&dest) {
         return Ok(id);
     }
-    if !downloads.0.lock().map_err(|_| "busy")?.insert(id.clone()) {
-        return Err("busy".into());
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut running = downloads.0.lock().map_err(|_| "busy")?;
+        if running.contains_key(&id) {
+            return Err("busy".into());
+        }
+        running.insert(id.clone(), Arc::clone(&stop));
     }
-    let result = fetch(&app, &id, &repo, &file, &dest, token.as_deref()).await;
+    let result = fetch(&app, &id, &repo, &file, &dest, token.as_deref(), &stop).await;
     if let Ok(mut running) = downloads.0.lock() {
         running.remove(&id);
     }
     result.map(|()| id).map_err(str::to_owned)
+}
+
+/// Stops a download that is running. What came stays as a partial file, so downloading it again
+/// carries on from there. Nothing happens when the file is not being downloaded.
+#[tauri::command]
+pub fn local_model_download_cancel(
+    downloads: State<'_, Downloads>,
+    repo: String,
+    file: String,
+) -> Result<(), String> {
+    let root = models_root().ok_or("disk")?;
+    let (_, id) = target(&root, &repo, &file)?;
+    if let Some(stop) = downloads.0.lock().map_err(|_| "busy")?.get(&id) {
+        stop.store(true, Ordering::Relaxed);
+    }
+    Ok(())
 }
 
 async fn fetch<R: Runtime>(
@@ -114,6 +137,7 @@ async fn fetch<R: Runtime>(
     file: &str,
     dest: &Path,
     token: Option<&str>,
+    stop: &AtomicBool,
 ) -> Result<(), &'static str> {
     let folder = dest.parent().ok_or("disk")?;
     tokio::fs::create_dir_all(folder)
@@ -168,6 +192,11 @@ async fn fetch<R: Runtime>(
     let mut last = Instant::now();
     report(received);
     while let Some(chunk) = response.chunk().await.map_err(|_| "network")? {
+        if stop.load(Ordering::Relaxed) {
+            // What came stays, so the next try carries on from it.
+            let _ = out.flush().await;
+            return Err("cancelled");
+        }
         out.write_all(&chunk).await.map_err(|_| "disk")?;
         received += chunk.len() as u64;
         if last.elapsed() >= REPORT_EVERY {

@@ -11,6 +11,7 @@ function source(overrides: Partial<FinderSource> = {}): FinderSource {
     search: async () => [model],
     files: async () => ({ files: [file], projector: null }),
     download: async (repo, name) => `${repo}/${name}`,
+    cancel: async () => undefined,
     ...overrides
   }
 }
@@ -137,5 +138,30 @@ describe('the model finder', () => {
       finder.download('unsloth/small-GGUF', file)
     ])
     expect(started).toBe(1)
+  })
+
+  test('a cancelled download goes back to being offered, not shown as failed', async () => {
+    const id = 'unsloth/small-GGUF/small-Q4.gguf'
+    const cancelled: string[] = []
+    let stop: () => void = () => undefined
+    const finder = useModelFinder(
+      () => undefined,
+      source({
+        download: (_repo, _name) =>
+          new Promise<string>((_resolve, reject) => {
+            stop = () => reject(new LocalModelDownloadError('cancelled'))
+          }),
+        cancel: async (_repo, name) => {
+          cancelled.push(name)
+          stop()
+        }
+      })
+    )
+    const running = finder.download('unsloth/small-GGUF', file)
+    expect(finder.downloads[id]?.state).toBe('downloading')
+    await finder.cancel('unsloth/small-GGUF', file)
+    await running
+    expect(cancelled).toEqual(['small-Q4.gguf'])
+    expect(finder.downloads[id]).toBeUndefined()
   })
 })

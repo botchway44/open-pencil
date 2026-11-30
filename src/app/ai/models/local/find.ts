@@ -1,6 +1,7 @@
 import { reactive, ref } from 'vue'
 
 import {
+  cancelLocalModelDownload,
   downloadedModelID,
   downloadLocalModel,
   LocalModelDownloadError,
@@ -36,6 +37,7 @@ export interface FinderSource {
     file: string,
     onProgress: (progress: DownloadProgress) => void
   ) => Promise<string>
+  cancel: (repo: string, file: string) => Promise<void>
 }
 
 async function hub(signal: AbortSignal) {
@@ -53,7 +55,8 @@ export const HUGGING_FACE_SOURCE: FinderSource = {
     downloadLocalModel(repo, file, {
       token: (await resolveHuggingFaceToken()) ?? undefined,
       onProgress
-    })
+    }),
+  cancel: cancelLocalModelDownload
 }
 
 /**
@@ -127,19 +130,37 @@ export function useModelFinder(
     }
   }
 
+  const stopped = new Set<string>()
+
+  /** Stops a download that is running and puts the file back as it was before it started. */
+  async function cancel(repo: string, file: HubFile): Promise<void> {
+    const id = downloadedModelID(repo, file.name)
+    if (downloads[id]?.state !== 'downloading') return
+    stopped.add(id)
+    await source.cancel(repo, file.name)
+    if (projector.value) await source.cancel(repo, projector.value.name)
+  }
+
   async function download(repo: string, file: HubFile): Promise<void> {
     const id = downloadedModelID(repo, file.name)
     if (downloads[id]?.state === 'downloading') return
+    stopped.delete(id)
     downloads[id] = { state: 'downloading', received: 0, total: file.bytes }
     try {
       const modelID = await source.download(repo, file.name, ({ received, total }) => {
         downloads[id] = { state: 'downloading', received, total: total || file.bytes }
       })
       // A model that reads images is no use without its projector, so it comes too.
+      if (stopped.has(id)) throw new LocalModelDownloadError('cancelled')
       if (projector.value) await source.download(repo, projector.value.name, () => undefined)
       downloads[id] = { state: 'done', received: file.bytes, total: file.bytes }
       downloaded(modelID)
     } catch (error) {
+      if (stopped.has(id) || (error instanceof LocalModelDownloadError && error.reason === 'cancelled')) {
+        // Stopped on purpose: the file is offered again, not reported as a failure.
+        Reflect.deleteProperty(downloads, id)
+        return
+      }
       downloads[id] = {
         state: 'failed',
         received: 0,
@@ -157,6 +178,7 @@ export function useModelFinder(
     files,
     filesState,
     downloads,
+    cancel,
     search,
     choose,
     download

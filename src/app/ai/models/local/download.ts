@@ -7,6 +7,7 @@ import { isTauri } from '@/app/tauri/env'
 export const DOWNLOAD_FAILURES = [
   'invalid',
   'busy',
+  'cancelled',
   'gated',
   'not-found',
   'network',
@@ -68,4 +69,10 @@ export async function downloadLocalModel(
   } finally {
     stop()
   }
+}
+
+/** Stops a download that is running; what came stays, so downloading it again carries on. */
+export async function cancelLocalModelDownload(repo: string, file: string): Promise<void> {
+  if (!isTauri()) return
+  await invoke('local_model_download_cancel', { repo, file }).catch(() => undefined)
 }

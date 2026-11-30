@@ -97,6 +97,7 @@ pub fn run() {
             local_models::local_server_start,
             local_models::local_server_stop,
             local_models::download::local_model_download,
+            local_models::download::local_model_download_cancel,
             files::fig::compress_fig_canvas,
             network::oauth::chatgpt_oauth_listen,
             network::oauth::chatgpt_oauth_wait,

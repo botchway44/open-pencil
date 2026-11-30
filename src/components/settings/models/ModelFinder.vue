@@ -24,6 +24,7 @@ import AppProgress from '@/components/ui/feedback/AppProgress.vue'
  */
 const emit = defineEmits<{ downloaded: [id: string] }>()
 const ai = useMessages('ai')
+const common = useMessages('common')
 const credentials = useMessages('credentials')
 
 /** Named in the texts as values, so no translation puts a Latin name between other scripts. */
@@ -152,10 +153,17 @@ async function saveToken(): Promise<void> {
                   {{ ai.findModelsDownloaded }}
                 </span>
                 <AppButton
+                  v-else-if="stateOf(file)?.state === 'downloading'"
+                  variant="outline"
+                  size="xs"
+                  @click="finder.cancel(chosen.id, file)"
+                >
+                  {{ common.cancel }}
+                </AppButton>
+                <AppButton
                   v-else
                   variant="outline"
                   size="xs"
-                  :disabled="stateOf(file)?.state === 'downloading'"
                   @click="finder.download(chosen.id, file)"
                 >
                   {{ stateOf(file)?.state === 'failed' ? ai.retryRequest : ai.findModelsDownload }}
