@@ -43,6 +43,8 @@ pub enum Kind {
 #[serde(rename_all = "camelCase")]
 pub struct LocalModel {
     kind: Kind,
+    /// An MLX model that reads images, which only the vision server runs.
+    vision: bool,
     /// The file's path inside the models folder, with `/`, which names the model to start.
     id: String,
     /// The file's name without `.gguf`.
@@ -58,6 +60,8 @@ pub struct LocalModels {
     server_installed: bool,
     /// Whether `mlx_lm.server` is installed, which runs the MLX models.
     mlx_installed: bool,
+    /// Whether `mlx_vlm.server` is installed, which runs the MLX models that read images.
+    mlx_vision_installed: bool,
     models: Vec<LocalModel>,
 }
 
@@ -88,6 +92,7 @@ fn scan(dir: &Path, prefix: &str, depth: usize, found: &mut Vec<LocalModel>) {
                 if let Some(bytes) = mlx::model_bytes(&entry.path()) {
                     found.push(LocalModel {
                         kind: Kind::Mlx,
+                        vision: mlx::reads_images(&entry.path()),
                         id,
                         name,
                         bytes,
@@ -101,6 +106,7 @@ fn scan(dir: &Path, prefix: &str, depth: usize, found: &mut Vec<LocalModel>) {
         } else if meta.is_file() && is_model_file(&name) {
             found.push(LocalModel {
                 kind: Kind::Gguf,
+                vision: false,
                 name: name
                     .trim_end_matches(".gguf")
                     .trim_end_matches(".GGUF")
@@ -301,6 +307,7 @@ pub fn local_models_list() -> Result<LocalModels, String> {
     Ok(LocalModels {
         server_installed: which::which("llama-server").is_ok(),
         mlx_installed: mlx::find_server().is_some(),
+        mlx_vision_installed: mlx::find_vision_server().is_some(),
         models: list_models(&root),
         root: root.to_string_lossy().into_owned(),
     })
@@ -321,10 +328,13 @@ pub async fn local_server_start(
     let target = resolve_model(&root, &model)?;
     let program = match target.kind {
         Kind::Gguf => which::which("llama-server").ok(),
+        // A model that reads images runs on the vision server alone; the text server does not know it.
+        Kind::Mlx if mlx::reads_images(&target.path) => mlx::find_vision_server(),
         Kind::Mlx => mlx::find_server(),
     }
     .ok_or("missing-server")?;
     server.ensure_started(&program, &model, &target, &root)?;
+    let vision = target.kind == Kind::Mlx && mlx::reads_images(&target.path);
 
     let client = reqwest::Client::new();
     let health = format!("http://127.0.0.1:{PORT}/health");
@@ -333,12 +343,22 @@ pub async fn local_server_start(
         if !server.alive(&model) {
             return Err("exited".into());
         }
-        let ready = client
+        let ready = match client
             .get(&health)
             .timeout(Duration::from_secs(2))
             .send()
             .await
-            .is_ok_and(|response| response.status().is_success());
+        {
+            // The vision server answers before its model is read in, and says when it has.
+            Ok(response) if response.status().is_success() => {
+                !vision
+                    || response
+                        .text()
+                        .await
+                        .is_ok_and(|body| body.contains("\"model_ready\":true"))
+            }
+            _ => false,
+        };
         if ready {
             return Ok(());
         }
@@ -517,49 +537,85 @@ mod tests {
         assert!(!server.alive("m.gguf"));
     }
 
-    /// Runs the real server on a real model: `cargo test -- --ignored mlx_server`.
+    /// Runs the real servers on every MLX model in the folder: `cargo test -- --ignored mlx_server`.
+    /// A model that reads images is given a red picture and must say so.
     #[test]
-    #[ignore = "needs mlx_lm.server and an MLX model in the models folder"]
-    fn mlx_server_starts_on_a_model_in_the_folder() {
+    #[ignore = "needs mlx-lm (and mlx-vlm) and MLX models in the models folder"]
+    fn mlx_server_starts_on_each_model_in_the_folder() {
+        const RED: &str = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABC0lEQVR4nO3OMQ0AIAAEsfdvGhyw9gaSCujO9j34QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UHcBWwZ3g5gacwjAAAAAElFTkSuQmCC";
         let root = models_root().unwrap();
-        let id = list_models(&root)
+        let models: Vec<_> = list_models(&root)
             .into_iter()
-            .find(|m| m.kind == Kind::Mlx)
-            .expect("an MLX model in the models folder")
-            .id;
-        let target = resolve_model(&root, &id).unwrap();
-        let server = LocalServer::default();
-        let program = mlx::find_server().expect("mlx_lm.server");
-        assert_eq!(
-            server.ensure_started(&program, &id, &target, &root),
-            Ok(true)
-        );
-        assert_eq!(
-            server.ensure_started(&program, &id, &target, &root),
-            Ok(false)
-        );
-        let health = format!("http://127.0.0.1:{PORT}/health");
-        let mut ready = false;
-        for _ in 0..120 {
-            if std::process::Command::new("curl")
-                .args(["-sf", "-m", "2", &health])
+            .filter(|m| m.kind == Kind::Mlx)
+            .collect();
+        assert!(!models.is_empty(), "an MLX model in the models folder");
+        let curl = |args: &[&str]| {
+            let out = std::process::Command::new("curl")
+                .args(args)
                 .output()
-                .is_ok_and(|out| out.status.success())
-            {
-                ready = true;
-                break;
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        for model in models {
+            let target = resolve_model(&root, &model.id).unwrap();
+            let program = if model.vision {
+                mlx::find_vision_server().expect("mlx_vlm.server")
+            } else {
+                mlx::find_server().expect("mlx_lm.server")
+            };
+            let server = LocalServer::default();
+            assert_eq!(
+                server.ensure_started(&program, &model.id, &target, &root),
+                Ok(true)
+            );
+            assert_eq!(
+                server.ensure_started(&program, &model.id, &target, &root),
+                Ok(false)
+            );
+            let health = format!("http://127.0.0.1:{PORT}/health");
+            let mut ready = false;
+            for _ in 0..240 {
+                let body = curl(&["-s", "-m", "2", &health]);
+                if body.contains("ok") && !model.vision || body.contains("\"model_ready\":true") {
+                    ready = true;
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(500));
             }
-            std::thread::sleep(Duration::from_millis(500));
+            let url = format!("http://127.0.0.1:{PORT}/v1/chat/completions");
+            let ask = |content: String| {
+                curl(&[
+                    "-s",
+                    "-m",
+                    "120",
+                    &url,
+                    "-H",
+                    "content-type: application/json",
+                    "-d",
+                    &format!(
+                        r#"{{"model":"{}","max_tokens":12,"messages":[{{"role":"user","content":{content}}}]}}"#,
+                        model.id
+                    ),
+                ])
+            };
+            let text = ask(r#""Say hi""#.into());
+            let picture = model.vision.then(|| ask(format!(
+                r#"[{{"type":"text","text":"What color is this image? One word."}},{{"type":"image_url","image_url":{{"url":"data:image/png;base64,{RED}"}}}}]"#
+            )));
+            server.stop();
+            assert!(ready, "{}: the server never became ready", model.id);
+            assert!(
+                text.contains("\"choices\""),
+                "{}: no reply: {text}",
+                model.id
+            );
+            if let Some(picture) = picture {
+                assert!(
+                    picture.to_lowercase().contains("red"),
+                    "{}: {picture}",
+                    model.id
+                );
+            }
         }
-        let chat = std::process::Command::new("curl")
-            .args(["-s", "-m", "60", &format!("http://127.0.0.1:{PORT}/v1/chat/completions"),
-                "-H", "content-type: application/json", "-d",
-                &format!(r#"{{"model":"{id}","messages":[{{"role":"user","content":"Say hi"}}],"max_tokens":8}}"#)])
-            .output()
-            .unwrap();
-        let body = String::from_utf8_lossy(&chat.stdout).into_owned();
-        server.stop();
-        assert!(ready, "the server never answered /health");
-        assert!(body.contains("\"choices\""), "no reply: {body}");
     }
 }

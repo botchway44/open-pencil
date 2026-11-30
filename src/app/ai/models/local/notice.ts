@@ -10,8 +10,8 @@ export interface LocalServerLabels {
 /** llama.cpp or MLX runs the models; Homebrew and `uv` are how they are installed on a Mac. */
 export function llamaCppMissing(labels: Pick<LocalServerLabels, 'localServerMissing'>): string {
   return labels.localServerMissing({
-    program: 'llama.cpp / mlx-lm',
-    command: 'brew install llama.cpp   or   uv tool install mlx-lm'
+    program: 'llama.cpp / mlx-lm / mlx-vlm',
+    command: 'brew install llama.cpp   or   uv tool install mlx-lm   or   uv tool install mlx-vlm'
   })
 }
 

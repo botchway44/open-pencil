@@ -94,6 +94,49 @@ async function askProps(
   }
 }
 
+/** A small solid-color picture, big enough for a vision model to take in, for the image trial. */
+const TRIAL_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAABC0lEQVR4nO3OMQ0AIAAEsfdvGhyw9gaSCujO9j34QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UGcH8T5QZwfxPlBnB/E+UHcBWwZ3g5gacwjAAAAAElFTkSuQmCC'
+
+/**
+ * One request with a picture in it, for a server that has no `/props` (MLX, vLLM): a model that
+ * reads images takes it, and a text-only one refuses it by naming the content. Any other failure
+ * tells nothing about images.
+ */
+async function tryImage(
+  base: URL,
+  model: string,
+  { fetch: request, apiKey, signal }: ServerProbeOptions
+): Promise<boolean | null> {
+  const path = base.pathname.replace(/\/+$/, '')
+  try {
+    const response = await request(`${base.origin}${path}/chat/completions`, {
+      method: 'POST',
+      headers: headers(apiKey),
+      signal: within(TRIAL_DEADLINE_MS, signal),
+      body: JSON.stringify({
+        model,
+        stream: false,
+        max_tokens: 1,
+        temperature: 0,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Describe the picture.' },
+              { type: 'image_url', image_url: { url: TRIAL_IMAGE } }
+            ]
+          }
+        ]
+      })
+    })
+    if (response.ok) return true
+    const text = (await response.text().catch(() => '')).toLowerCase()
+    return text.includes('image') || text.includes('content type') ? false : null
+  } catch {
+    return null
+  }
+}
+
 /** One request that gives the model a tool and asks for it, to see whether it answers with a call. */
 async function tryTool(
   base: URL,
@@ -162,6 +205,11 @@ export async function probeServerModel(
   const asked = await askOllama(base, model, options)
   if (asked) return asked
   const tried = await tryTool(base, model, options)
-  // The trial shows tools only; llama.cpp can also say whether the model reads images.
-  return tried.vision === null ? { ...tried, vision: await askProps(base, options) } : tried
+  if (tried.vision !== null) return tried
+  // The trial shows tools only. llama.cpp says whether the model reads images; a server that does
+  // not is sent a picture to see.
+  const props = await askProps(base, options)
+  // A server that did not answer the first trial is not asked a second one.
+  if (props !== null || tried.tools === null) return { ...tried, vision: props }
+  return { ...tried, vision: await tryImage(base, model, options) }
 }

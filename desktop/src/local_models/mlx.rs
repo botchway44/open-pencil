@@ -4,19 +4,40 @@
 
 use std::path::{Path, PathBuf};
 
+/// The server for models that read images, `uv tool install mlx-vlm`.
+pub const VISION_SERVER: &str = "mlx_vlm.server";
+
 /// The server `uv tool install mlx-lm` and `pipx install mlx-lm` put on the computer.
 pub const SERVER: &str = "mlx_lm.server";
 
 /// Where the server is, on the search path or in the folder those tools install into, which a
 /// program started from the desktop does not always have on its path.
 pub fn find_server() -> Option<PathBuf> {
-    which::which(SERVER).ok().or_else(|| {
+    find(SERVER)
+}
+
+/// Where the server for models that read images is, found the same way.
+pub fn find_vision_server() -> Option<PathBuf> {
+    find(VISION_SERVER)
+}
+
+fn find(program: &str) -> Option<PathBuf> {
+    which::which(program).ok().or_else(|| {
         let local = std::env::home_dir()?
             .join(".local")
             .join("bin")
-            .join(SERVER);
+            .join(program);
         local.is_file().then_some(local)
     })
+}
+
+/// Whether the model reads images, which its config says by describing a vision tower. Only the
+/// vision server can load one: the text server does not know such a model.
+pub fn reads_images(folder: &Path) -> bool {
+    std::fs::read_to_string(folder.join("config.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .is_some_and(|config| config.get("vision_config").is_some())
 }
 
 fn weights(folder: &Path) -> Vec<(String, u64)> {
@@ -112,6 +133,20 @@ mod tests {
         let root = folder(&[("config.json", "{}"), ("model.safetensors", "12345")]);
         assert_eq!(model_bytes(&root), Some(5));
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_config_with_a_vision_tower_reads_images() {
+        let vision = folder(&[(
+            "config.json",
+            r#"{"model_type":"qwen2_5_vl","vision_config":{}}"#,
+        )]);
+        assert!(reads_images(&vision));
+        let text = folder(&[("config.json", r#"{"model_type":"qwen3"}"#)]);
+        assert!(!reads_images(&text));
+        assert!(!reads_images(Path::new("/open-pencil-no-such-folder")));
+        let _ = std::fs::remove_dir_all(vision);
+        let _ = std::fs::remove_dir_all(text);
     }
 
     #[test]

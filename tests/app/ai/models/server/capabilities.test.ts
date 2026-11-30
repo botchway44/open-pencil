@@ -6,12 +6,17 @@ import { probeServerModel } from '@/app/ai/models/server/capabilities'
 
 type Call = { url: string; body: string }
 /** A server answering each address as given (a missing one is not found), and every call made to it. */
-function server(answers: Record<string, () => Response>) {
+function server(answers: Record<string, (body: string) => Response>) {
   const calls: Call[] = []
   const request = asDouble<typeof fetch>((url: string, init?: RequestInit) => {
-    calls.push({ url, body: typeof init?.body === 'string' ? init.body : '' })
+    const body = typeof init?.body === 'string' ? init.body : ''
+    calls.push({ url, body })
     const path = new URL(url).pathname
-    return Promise.resolve(answers[path]?.() ?? new Response('not found', { status: 404 }))
+    // A text-only server turns a picture away, whatever else it answers.
+    if (body.includes('image_url') && !answers['image']) {
+      return Promise.resolve(new Response('Only text content type is supported.', { status: 404 }))
+    }
+    return Promise.resolve(answers[path]?.(body) ?? new Response('not found', { status: 404 }))
   })
   return { request, calls }
 }
@@ -48,7 +53,7 @@ describe('probeServerModel', () => {
       '/v1/chat/completions': () => completion({ tool_calls: [{ id: '1', type: 'function' }] })
     })
     expect(await probeServerModel('http://localhost:8080/v1', 'mlx-m', { fetch: request })).toEqual(
-      { tools: true, vision: null }
+      { tools: true, vision: false }
     )
     const sent = JSON.parse(
       calls.find((call) => call.url.endsWith('/chat/completions'))?.body ?? '{}'
@@ -73,7 +78,7 @@ describe('probeServerModel', () => {
     })
     expect(await probeServerModel('http://localhost:8080/v1', 'm', { fetch: request })).toEqual({
       tools: false,
-      vision: null
+      vision: false
     })
   })
 
@@ -84,7 +89,7 @@ describe('probeServerModel', () => {
     })
     expect(await probeServerModel('http://localhost:1234/v1', 'm', { fetch: request })).toEqual({
       tools: false,
-      vision: null
+      vision: false
     })
   })
 
@@ -117,4 +122,38 @@ describe('probeServerModel', () => {
     await probeServerModel(OLLAMA, 'm', { fetch: request, apiKey: 'k' })
     expect(seen).toEqual(['Bearer k'])
   })
+
+  test('a server with no props that takes a picture reads images; one that refuses it does not', async () => {
+    const takes = server({
+      image: () => new Response(''),
+      '/v1/chat/completions': (body) =>
+        body.includes('image_url')
+          ? completion({ content: 'Red' })
+          : completion({ content: '', tool_calls: [{ function: { name: 'get_time' } }] })
+    })
+    expect(
+      await probeServerModel('http://127.0.0.1:8421/v1', 'vlm', { fetch: takes.request })
+    ).toEqual({ tools: true, vision: true })
+    const refuses = server({
+      '/v1/chat/completions': () =>
+        completion({ content: '', tool_calls: [{ function: { name: 'get_time' } }] })
+    })
+    expect(
+      await probeServerModel('http://127.0.0.1:8421/v1', 'lm', { fetch: refuses.request })
+    ).toEqual({ tools: true, vision: false })
+  })
+
+  test('a failure that does not name images says nothing of them', async () => {
+    const down = server({
+      image: () => new Response(''),
+      '/v1/chat/completions': (body) =>
+        body.includes('image_url')
+          ? new Response('overloaded', { status: 503 })
+          : completion({ content: 'noon' })
+    })
+    expect(
+      await probeServerModel('http://127.0.0.1:8421/v1', 'm', { fetch: down.request })
+    ).toEqual({ tools: false, vision: null })
+  })
 })
+
