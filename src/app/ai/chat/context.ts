@@ -121,3 +121,15 @@ export function stripModelNotes(text: string): string {
   )
   return starts.length === 0 ? text : text.slice(0, minOf(starts))
 }
+
+/** The plan the planning model wrote for a request, which its note carries, or null for none. */
+export function planFromNotes(text: string): string | null {
+  const start = text.indexOf(PLAN_CONTEXT_MARKER)
+  if (start === -1) return null
+  const from = start + PLAN_CONTEXT_MARKER.length
+  const ends = MODEL_NOTE_MARKERS.map((marker) => text.indexOf(marker, from)).filter(
+    (index) => index !== -1
+  )
+  const plan = text.slice(from, ends.length === 0 ? undefined : minOf(ends)).trim()
+  return plan === '' ? null : plan
+}

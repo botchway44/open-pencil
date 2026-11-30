@@ -1,1 +1,2 @@
 - AI chat can use a model running on this computer: pick the server first, search Hugging Face for a model, and download it into the shared models folder with progress, resume and cancel, with no address or model name to type and no key needed (#1).
+- The plan a Plan model writes shows under your message as a collapsed block you can open (#1).
