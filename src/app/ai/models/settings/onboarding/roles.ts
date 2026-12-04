@@ -1,6 +1,6 @@
 import { computed, ref, type ComputedRef } from 'vue'
 
-import { AI_MODEL_ROLES, type AIModelRole } from '@/app/ai/models/types'
+import { AI_ONBOARDING_ROLES, type AIOnboardingRole } from '@/app/ai/models/types'
 
 import {
   planConnections,
@@ -16,13 +16,13 @@ export function useOnboardingRoles(
   recommended: ComputedRef<OnboardingPlan>,
   configured: PlannedModel[]
 ) {
-  const choices = ref<Partial<Record<AIModelRole, string>>>({})
+  const choices = ref<Partial<Record<AIOnboardingRole, string>>>({})
 
-  function options(role: AIModelRole): PlannedRole[] {
+  function options(role: AIOnboardingRole): PlannedRole[] {
     return roleOptions(role, recommended.value, configured)
   }
 
-  function chosen(role: AIModelRole): PlannedRole {
+  function chosen(role: AIOnboardingRole): PlannedRole {
     const key = choices.value[role]
     const option =
       key === undefined
@@ -44,12 +44,12 @@ export function useOnboardingRoles(
   })
 
   const isRecommended = computed(() =>
-    AI_MODEL_ROLES.every(
+    AI_ONBOARDING_ROLES.every(
       (role) => roleChoiceKey(plan.value[role]) === roleChoiceKey(recommended.value[role])
     )
   )
 
-  function choose(role: AIModelRole, key: string): void {
+  function choose(role: AIOnboardingRole, key: string): void {
     choices.value = { ...choices.value, [role]: key }
   }
 

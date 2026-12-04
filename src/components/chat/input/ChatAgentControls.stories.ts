@@ -75,7 +75,7 @@ function codexSettings(profileId: AIModelProfileId, name = 'Codex'): AIModelSett
         capabilities: ['tools']
       }
     ],
-    assignments: { design: profileId, review: 'design', fast: 'design', vision: null }
+    assignments: { design: profileId, plan: null, review: 'design', fast: 'design', vision: null }
   }
 }
 

@@ -1,9 +1,10 @@
+import plan from './templates/plan.knap.md?raw'
 import review from './templates/review.knap.md?raw'
 import summary from './templates/summary.knap.md?raw'
 import title from './templates/title.knap.md?raw'
 
 /** The prompts a person can write their own of, as Knap templates. */
-export const TEMPLATE_PROMPTS = ['review', 'title', 'summary'] as const
+export const TEMPLATE_PROMPTS = ['review', 'plan', 'title', 'summary'] as const
 export type TemplatePrompt = (typeof TEMPLATE_PROMPTS)[number]
 
 /**
@@ -21,6 +22,14 @@ export const PROMPT_DEFINITIONS = {
       sees_images: true,
       references: 1,
       edit: false
+    }
+  },
+  plan: {
+    template: plan,
+    variables: {
+      request: 'Make the pricing cards the same height and match the new brand colors',
+      document: 'Page: Pricing\nSelected: Pricing cards (FRAME)',
+      max_steps: 8
     }
   },
   title: {

@@ -6,6 +6,7 @@ import { useMessages } from '@open-pencil/vue/i18n'
 import type { AgentChoiceCategory } from '@/app/ai/agents/acp/options'
 import type { AIModelCapability, HarnessPermissionMode, ThinkingLevel } from '@/app/ai/models'
 import type { AgentOptionControl } from '@/app/ai/models/settings/profile-editor/selection'
+import type { ServerToolCheck } from '@/app/ai/models/settings/profile-editor/server'
 import { thinkingLevelOptions as buildThinkingLevelOptions } from '@/app/ai/models/thinking'
 import SettingsGroup from '@/components/settings/layout/SettingsGroup.vue'
 import SettingsRow from '@/components/settings/layout/SettingsRow.vue'
@@ -20,6 +21,7 @@ import AppSwitch from '@/components/ui/toggle/AppSwitch.vue'
  */
 const {
   detected,
+  toolCheck = 'idle',
   capabilities,
   outputTokens,
   thinking = false,
@@ -30,6 +32,8 @@ const {
 } = defineProps<{
   /** The catalog knows the model, so `capabilities` are its and not editable. */
   detected: boolean
+  /** What checking the model on its server found about tool calling, shown in place of the general hint. */
+  toolCheck?: ServerToolCheck
   capabilities: AIModelCapability[]
   outputTokens: number
   /** The provider takes a thinking level. */
@@ -61,6 +65,12 @@ const permissionOptions = computed(() => [
   { value: 'allow-edits', label: ai.value.harnessPermissionEdits },
   { value: 'allow-all', label: ai.value.harnessPermissionAll }
 ])
+const toolCheckText = computed(() => {
+  if (toolCheck === 'checking') return ai.value.modelToolsChecking
+  if (toolCheck === 'supported') return ai.value.modelToolsSupported
+  if (toolCheck === 'unsupported') return ai.value.modelToolsUnsupported
+  return toolCheck === 'unknown' ? ai.value.modelToolsUnknown : null
+})
 const support = (capability: AIModelCapability) =>
   capabilities.includes(capability) ? common.value.supported : common.value.unsupported
 </script>
@@ -69,11 +79,12 @@ const support = (capability: AIModelCapability) =>
   <SettingsSection>
     <template #title>{{ ai.modelCapabilities }}</template>
     <template v-if="!harness" #description>{{
-      acp
+      toolCheckText ??
+      (acp
         ? ai.agentImageInputHint
         : detected
           ? ai.modelCapabilitiesDetected
-          : ai.modelCapabilitiesManual
+          : ai.modelCapabilitiesManual)
     }}</template>
     <SettingsGroup>
       <SettingsRow

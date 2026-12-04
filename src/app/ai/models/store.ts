@@ -195,6 +195,7 @@ export function parseAIModelSettings(value: unknown): AIModelSettings | null {
   const resolvedDesign = modelIds.has(design) ? design : models[0].id
   const assignments: AIModelSettings['assignments'] = {
     design: resolvedDesign,
+    plan: optionalAssignment(rawAssignments.plan, modelIds),
     review: optionalAssignment(rawAssignments.review, modelIds),
     fast: optionalAssignment(rawAssignments.fast, modelIds),
     vision: optionalAssignment(rawAssignments.vision, modelIds)
@@ -246,6 +247,7 @@ function legacySettings(): AIModelSettings {
     ],
     assignments: {
       design: LEGACY_MODEL_ID,
+      plan: null,
       review: 'design',
       fast: 'design',
       vision: curatedCapabilities?.includes('vision') ? 'design' : null
@@ -486,7 +488,7 @@ export function removeModelProfile(profileId: string): void {
       aiModelSettings.value.assignments.vision = null
     }
   }
-  for (const role of ['review', 'fast', 'vision'] as const) {
+  for (const role of ['plan', 'review', 'fast', 'vision'] as const) {
     if (aiModelSettings.value.assignments[role] === profileId) {
       aiModelSettings.value.assignments[role] = null
     }

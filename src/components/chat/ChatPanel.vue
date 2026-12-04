@@ -11,6 +11,8 @@ import { useChatContext } from '@/app/ai/chat/compaction/limits'
 import { compactionOf } from '@/app/ai/chat/compaction/marker'
 import { useChatCompaction } from '@/app/ai/chat/compaction/use'
 import { chatDocumentId } from '@/app/ai/chat/history/document'
+import { describeDocument } from '@/app/ai/chat/plan/document'
+import { requestPlan } from '@/app/ai/chat/plan/request'
 import {
   clearQueuedMessages,
   enqueueMessage,
@@ -104,7 +106,10 @@ const submission = useChatSubmission({
   reportError: toast.error,
   openModelSettings: () => openSettingsDialog('ai'),
   openSetup: () => openAISetup(),
-  prepare: (current, text) => compaction.compactIfFull(current, text)
+  prepare: (current, text) => compaction.compactIfFull(current, text),
+  // The Plan model's plan for a request, from the document as it is when the message is sent
+  plan: (text, signal) =>
+    requestPlan({ request: text, document: describeDocument(getActiveEditorStore()), signal })
 })
 
 const chatInput = useTemplateRef<{

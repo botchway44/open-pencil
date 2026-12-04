@@ -137,6 +137,7 @@ export type DesignPromptMode = (typeof DESIGN_PROMPT_MODES)[number]
  */
 export interface PromptPreferences {
   review: string | null
+  plan: string | null
   title: string | null
   summary: string | null
   design: { mode: DesignPromptMode; text: string }
@@ -251,7 +252,13 @@ export const DEFAULT_APP_PREFERENCES: Readonly<AppPreferences> = {
     cloudStorageFull: true
   },
   updates: { checkOnStartup: true, channel: 'build' },
-  prompts: { review: null, title: null, summary: null, design: { mode: 'add', text: '' } }
+  prompts: {
+    review: null,
+    plan: null,
+    title: null,
+    summary: null,
+    design: { mode: 'add', text: '' }
+  }
 }
 
 const STORAGE_KEY = 'open-pencil:preferences:v1'
@@ -383,6 +390,7 @@ const appPreferencesSchema = section({
   }),
   prompts: section({
     review: v.fallback(v.nullable(v.string()), null),
+    plan: v.fallback(v.nullable(v.string()), null),
     title: v.fallback(v.nullable(v.string()), null),
     summary: v.fallback(v.nullable(v.string()), null),
     design: section({

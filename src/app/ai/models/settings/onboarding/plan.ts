@@ -9,7 +9,7 @@ import {
 import { appendAll } from '@open-pencil/std/arrays'
 
 import { modelProviderName } from '@/app/ai/models/provider-name'
-import type { AIModelCapability, AIModelProfileId, AIModelRole } from '@/app/ai/models/types'
+import type { AIModelCapability, AIModelProfileId, AIOnboardingRole } from '@/app/ai/models/types'
 
 /** Roles onboarding asks about; review and fast stay in the advanced settings. */
 export const ONBOARDING_GOALS = ['design', 'vision'] as const
@@ -194,7 +194,7 @@ function plannedModel(providerID: OnboardingAccess, serverVision = false): Plann
  */
 function recommendedModel(
   providerID: AIProviderID,
-  role: Exclude<AIModelRole, 'design'>
+  role: Exclude<AIOnboardingRole, 'design'>
 ): PlannedModel | null {
   const id = AI_PROVIDERS.find((definition) => definition.id === providerID)?.roles?.[role]
   const model = id ? catalogModels(providerID).find((candidate) => candidate.id === id) : null
@@ -224,7 +224,7 @@ function keepable(model: PlannedModel | null, access: OnboardingAccess[]): model
 }
 
 /** Whether a role may follow the design model; vision needs one that accepts images. */
-export function canFollowDesign(role: AIModelRole, design: PlannedModel | null): boolean {
+export function canFollowDesign(role: AIOnboardingRole, design: PlannedModel | null): boolean {
   if (!design) return false
   return role !== 'vision' || hasVision(design)
 }
@@ -411,7 +411,7 @@ export function roleChoiceKey(choice: PlannedRole): string {
  * the design model, when they can follow it, or nothing.
  */
 export function roleOptions(
-  role: AIModelRole,
+  role: AIOnboardingRole,
   plan: OnboardingPlan,
   configured: PlannedModel[]
 ): PlannedRole[] {

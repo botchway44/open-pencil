@@ -6,7 +6,7 @@ import {
   type OnboardingPlan,
   type PlannedRole
 } from '@/app/ai/models/settings/onboarding/plan'
-import { AI_MODEL_ROLES, isModelRoleInUse, type AIModelRole } from '@/app/ai/models/types'
+import { AI_ONBOARDING_ROLES, isModelRoleInUse, type AIOnboardingRole } from '@/app/ai/models/types'
 import SettingsGroup from '@/components/settings/layout/SettingsGroup.vue'
 import SettingsRow from '@/components/settings/layout/SettingsRow.vue'
 import AppButton from '@/components/ui/button/AppButton.vue'
@@ -16,14 +16,14 @@ import { useRoleLabels } from './role-label'
 
 const { plan, options, isRecommended } = defineProps<{
   plan: OnboardingPlan
-  options: (role: AIModelRole) => PlannedRole[]
+  options: (role: AIOnboardingRole) => PlannedRole[]
   isRecommended: boolean
 }>()
-const emit = defineEmits<{ choose: [role: AIModelRole, key: string]; useRecommended: [] }>()
+const emit = defineEmits<{ choose: [role: AIOnboardingRole, key: string]; useRecommended: [] }>()
 const ai = useMessages('ai')
 const { choiceLabel, roleLabel } = useRoleLabels()
 
-function selectOptions(role: AIModelRole) {
+function selectOptions(role: AIOnboardingRole) {
   return options(role).map((option) => ({
     value: roleChoiceKey(option),
     label: choiceLabel(option)
@@ -34,7 +34,7 @@ function selectOptions(role: AIModelRole) {
 <template>
   <SettingsGroup>
     <SettingsRow
-      v-for="role in AI_MODEL_ROLES"
+      v-for="role in AI_ONBOARDING_ROLES"
       :key="role"
       class="max-sm:flex-col max-sm:items-stretch"
       :label="roleLabel(role).label"

@@ -36,6 +36,11 @@ const descriptions = computed(() => {
       references: m.promptVariableReferences,
       edit: m.promptVariableEdit
     },
+    plan: {
+      request: m.promptVariablePlanRequest,
+      document: m.promptVariablePlanDocument,
+      max_steps: m.promptVariablePlanMaxSteps
+    },
     title: { request: m.promptVariableRequest, reply: m.promptVariableReply },
     summary: {}
   }

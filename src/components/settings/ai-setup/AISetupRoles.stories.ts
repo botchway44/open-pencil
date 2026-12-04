@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, within } from 'storybook/test'
 
 import { planOnboarding, roleOptions } from '@/app/ai/models/settings/onboarding/plan'
-import type { AIModelRole } from '@/app/ai/models/types'
+import type { AIOnboardingRole } from '@/app/ai/models/types'
 
 import AISetupRoles from './AISetupRoles.vue'
 
@@ -23,7 +23,7 @@ const meta = {
     setup: () => ({
       args,
       plan,
-      options: (role: AIModelRole) => roleOptions(role, plan, [])
+      options: (role: AIOnboardingRole) => roleOptions(role, plan, [])
     }),
     template:
       '<div class="flex w-[34rem] max-w-full flex-col gap-3"><AISetupRoles v-bind="args" :plan="plan" :options="options" /></div>'

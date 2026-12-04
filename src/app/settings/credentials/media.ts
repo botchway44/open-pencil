@@ -12,6 +12,7 @@ import { checkExaKey } from '@/app/ai/search/exa'
 import { appCredentialServices } from './app'
 import {
   EXA_CREDENTIAL,
+  HUGGINGFACE_CREDENTIAL,
   hasLegacyCredential,
   initializeCredentialMigration,
   PEXELS_CREDENTIAL,
@@ -32,15 +33,19 @@ export const pexelsKeyStatus = ref<CredentialStatus>('missing')
 export const unsplashKeyStatus = ref<CredentialStatus>('missing')
 /** The person's own Exa key for web search, used instead of Cloud credits when saved. */
 export const exaKeyStatus = ref<CredentialStatus>('missing')
+/** The person's Hugging Face token, for downloading models that need an account. */
+export const huggingFaceTokenStatus = ref<CredentialStatus>('missing')
 export async function refreshMediaCredentials(): Promise<void> {
-  const [pexelsStatus, unsplashStatus, exaStatus] = await Promise.all([
+  const [pexelsStatus, unsplashStatus, exaStatus, huggingFaceStatus] = await Promise.all([
     refreshStatus(PEXELS_CREDENTIAL),
     refreshStatus(UNSPLASH_CREDENTIAL),
-    refreshStatus(EXA_CREDENTIAL)
+    refreshStatus(EXA_CREDENTIAL),
+    refreshStatus(HUGGINGFACE_CREDENTIAL)
   ])
   pexelsKeyStatus.value = pexelsStatus
   unsplashKeyStatus.value = unsplashStatus
   exaKeyStatus.value = exaStatus
+  huggingFaceTokenStatus.value = huggingFaceStatus
   setPexelsAPIKey(
     pexelsStatus === 'configured' ? () => resolveMediaCredential(PEXELS_CREDENTIAL) : null
   )
@@ -72,6 +77,15 @@ export async function setUnsplashKey(key: string): Promise<void> {
 }
 export async function setExaKey(key: string): Promise<void> {
   exaKeyStatus.value = await setMediaKey(EXA_CREDENTIAL, key)
+}
+export async function setHuggingFaceToken(token: string): Promise<void> {
+  huggingFaceTokenStatus.value = await setMediaKey(HUGGINGFACE_CREDENTIAL, token)
+}
+/** The saved Hugging Face token, read when a download needs it. */
+export async function resolveHuggingFaceToken(): Promise<string | null> {
+  return (await refreshStatus(HUGGINGFACE_CREDENTIAL)) === 'configured'
+    ? resolveMediaCredential(HUGGINGFACE_CREDENTIAL)
+    : null
 }
 /** The saved Exa key, read when a search needs it. */
 export async function resolveExaKey(): Promise<string | null> {

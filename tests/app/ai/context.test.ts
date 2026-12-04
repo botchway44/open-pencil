@@ -3,7 +3,10 @@ import { describe, expect, test } from 'bun:test'
 import { SceneGraph } from '@open-pencil/scene-graph'
 
 import {
+  appendPlan,
+  appendSkillContext,
   MAX_REFERENCED_NODES,
+  planFromNotes,
   resolveReferencedNodes,
   stripModelNotes
 } from '@/app/ai/chat/context'
@@ -51,5 +54,15 @@ describe('AI chat node context', () => {
     )
 
     expect(resolveReferencedNodes(graph, ids)).toHaveLength(MAX_REFERENCED_NODES)
+  })
+
+  test('reads the plan back out of a request, and only the plan', () => {
+    const planned = appendPlan('make it blue', '1. Find the card\n2. Fill it blue')
+    expect(planFromNotes(planned)).toBe('1. Find the card\n2. Fill it blue')
+    expect(stripModelNotes(planned)).toBe('make it blue')
+    const withSkill = appendSkillContext(planned, { name: 'brand', instructions: 'Use red' })
+    expect(planFromNotes(withSkill)).toBe('1. Find the card\n2. Fill it blue')
+    expect(planFromNotes('make it blue')).toBeNull()
+    expect(planFromNotes(appendPlan('make it blue', null))).toBeNull()
   })
 })

@@ -5,6 +5,11 @@ import type { AIProviderID } from '@open-pencil/core/constants'
 import { useMessages } from '@open-pencil/vue/i18n'
 
 import { useCodingAgentSetup, usePiSetup } from '@/app/ai/agents/setup/use'
+import { localListNotice } from '@/app/ai/models/local/notice'
+import {
+  ONBOARDING_SERVER_PRESETS,
+  serverPresetFor
+} from '@/app/ai/models/settings/onboarding/connections'
 import { useModelProfileFeedback } from '@/app/ai/models/settings/profile-editor/feedback'
 import { useProfileSignIn } from '@/app/ai/models/settings/profile-editor/sign-in'
 import { useModelProfileEditor } from '@/app/ai/models/settings/profile-editor/use'
@@ -15,6 +20,7 @@ import { focusInvalidField } from '@/components/settings/layout/focus'
 import SettingsPage from '@/components/settings/layout/SettingsPage.vue'
 import SettingsSaveFeedback from '@/components/settings/layout/SettingsSaveFeedback.vue'
 import SettingsSection from '@/components/settings/layout/SettingsSection.vue'
+import ModelFinder from '@/components/settings/models/ModelFinder.vue'
 import ProfileCapabilities from '@/components/settings/models/ProfileCapabilities.vue'
 import ProviderChooser from '@/components/settings/models/ProviderChooser.vue'
 import ProviderSelect from '@/components/settings/provider-select/ProviderSelect.vue'
@@ -44,8 +50,21 @@ defineExpose({
   }
 })
 const keyInput = ref('')
+const serverOptions = computed(() => [
+  ...ONBOARDING_SERVER_PRESETS.map((preset) => ({ value: preset.id, label: preset.name })),
+  { value: 'custom', label: ai.value.aiSetupServerOther }
+])
 const deleteOpen = ref(false)
 const profile = useModelProfileEditor({ profileId, keyInput, labels: ai })
+/** Servers with a known address are picked, not typed; any other address is entered. */
+const serverPreset = computed(() => serverPresetFor(profile.draft.customBaseURL))
+const showsAddress = computed(
+  () => profile.draft.providerID !== 'openai-compatible' || serverPreset.value === 'custom'
+)
+function chooseServer(id: string): void {
+  const chosen = ONBOARDING_SERVER_PRESETS.find((preset) => preset.id === id)
+  profile.draft.customBaseURL = chosen?.baseURL ?? ''
+}
 const {
   draft,
   dirty,
@@ -59,6 +78,10 @@ const {
   retryCloud,
   agentModelState,
   retryAgentModels,
+  serverModelState,
+  retryServerModels,
+  serverToolCheck,
+  serverModelFailure,
   supportsCustomModel,
   supportsThinking,
   agentOptionControls,
@@ -104,8 +127,25 @@ const cloudNotice = computed(() => {
 })
 const agentModelHint = computed(() => {
   if (agentModelState.value === 'loading') return ai.value.agentModelsLoading
-  return agentModelState.value === 'failed' ? ai.value.agentModelsFailed : undefined
+  if (agentModelState.value === 'failed') return ai.value.agentModelsFailed
+  if (serverModelState.value === 'loading') return ai.value.serverModelsLoading
+  if (serverModelState.value !== 'failed') return undefined
+  return serverModelFailure.value
+    ? localListNotice(serverModelFailure.value, ai.value)
+    : ai.value.serverModelsFailed
 })
+const modelsFailed = computed(
+  () => agentModelState.value === 'failed' || serverModelState.value === 'failed'
+)
+/** A model downloaded in the finder is listed again, then chosen. */
+async function useDownloadedModel(id: string): Promise<void> {
+  await retryServerModels()
+  profile.updateModel(id)
+}
+function retryModels(): void {
+  if (agentModelState.value === 'failed') retryAgentModels()
+  else void retryServerModels()
+}
 useSettingsFormGuard({
   dirty,
   busy,
@@ -234,6 +274,36 @@ async function remove() {
           </div>
 
           <ProviderSettingsField
+            v-if="draft.providerID === 'openai-compatible'"
+            v-slot="{ control }"
+            :label="ai.aiSetupAccessServer"
+          >
+            <AppSelect
+              v-bind="control"
+              :model-value="serverPreset"
+              :label="ai.aiSetupAccessServer"
+              :options="serverOptions"
+              @update:model-value="chooseServer(String($event))"
+            />
+          </ProviderSettingsField>
+
+          <ProviderSettingsField
+            v-if="providerDef.supportsCustomBaseURL && showsAddress"
+            v-slot="{ control }"
+            :label="ai.baseURL"
+            :hint="settings.baseURLHint"
+            :error="fieldErrors.baseURL"
+            @blur="feedback.blur('baseURL')"
+          >
+            <ProviderSettingsInput
+              v-bind="control"
+              v-model="draft.customBaseURL"
+              :aria-label="ai.baseURL"
+              placeholder="http://localhost:11434/v1"
+            />
+          </ProviderSettingsField>
+
+          <ProviderSettingsField
             v-if="isCloud && cloudWorkspaceOptions.length"
             :label="ai.cloudWorkspace"
             :hint="ai.cloudWorkspaceHint"
@@ -269,12 +339,17 @@ async function remove() {
                 @update:model-value="profile.updateModel(String($event))"
               />
             </template>
-            <template v-if="agentModelState === 'failed'" #hint>
-              <AppButton variant="outline" size="xs" class="self-start" @click="retryAgentModels">
+            <template v-if="modelsFailed" #hint>
+              <AppButton variant="outline" size="xs" class="self-start" @click="retryModels">
                 {{ ai.retryRequest }}
               </AppButton>
             </template>
           </ProviderSettingsField>
+
+          <ModelFinder
+            v-if="draft.providerID === 'openai-compatible' && serverPreset === 'llamacpp'"
+            @downloaded="useDownloadedModel"
+          />
 
           <ProviderSettingsField
             v-if="supportsCustomModel && selectedModelValue === CUSTOM_MODEL_VALUE"
@@ -297,22 +372,6 @@ async function remove() {
         <template v-if="!isACP">
           <SettingsSection>
             <template #title>{{ ai.connectionSettings }}</template>
-
-            <ProviderSettingsField
-              v-if="providerDef.supportsCustomBaseURL"
-              v-slot="{ control }"
-              :label="ai.baseURL"
-              :hint="settings.baseURLHint"
-              :error="fieldErrors.baseURL"
-              @blur="feedback.blur('baseURL')"
-            >
-              <ProviderSettingsInput
-                v-bind="control"
-                v-model="draft.customBaseURL"
-                :aria-label="ai.baseURL"
-                placeholder="http://localhost:11434/v1"
-              />
-            </ProviderSettingsField>
 
             <ProviderSettingsField
               v-if="draft.providerID === 'openai-compatible'"
@@ -375,6 +434,7 @@ async function remove() {
           v-model:thinking-level="draft.thinkingLevel"
           v-model:permission-mode="draft.harnessPermissionMode"
           :detected="knownModel !== null"
+          :tool-check="serverToolCheck"
           :capabilities="knownCapabilities"
           :output-tokens="outputTokenRecommendation"
           :thinking="supportsThinking"

@@ -2,15 +2,16 @@ import type { AIProviderID } from '@open-pencil/core/constants'
 
 import type { AgentChoices } from '@/app/ai/agents/acp/options'
 
-export const AI_MODEL_ROLES = ['design', 'review', 'fast', 'vision'] as const
+export const AI_MODEL_ROLES = ['design', 'plan', 'review', 'fast', 'vision'] as const
 /**
- * The roles something reads: Design runs the chat, Review writes the design reviews the person
- * asks for, Fast tasks names conversations and writes their compaction summaries, and Vision
- * reads images. A role not listed here shows as not used in Settings and guided setup and keeps
+ * The roles something reads: Design runs the chat, Plan writes the plan the Design model then
+ * carries out, Review writes the design reviews the person asks for, Fast tasks names
+ * conversations and writes their compaction summaries, and Vision reads images. A role not listed here shows as not used in Settings and guided setup and keeps
  * its saved assignment.
  */
 export const AI_MODEL_ROLES_IN_USE = [
   'design',
+  'plan',
   'review',
   'fast',
   'vision'
@@ -20,6 +21,12 @@ export const AI_MODEL_ROLES_IN_USE = [
 export function isModelRoleInUse(role: AIModelRole): boolean {
   return (AI_MODEL_ROLES_IN_USE as readonly AIModelRole[]).includes(role)
 }
+/**
+ * The roles guided setup recommends models for. Plan is left out: a planner costs a request of its
+ * own, so it is something the person turns on in Settings, never something setup chooses for them.
+ */
+export const AI_ONBOARDING_ROLES = ['design', 'review', 'fast', 'vision'] as const
+export type AIOnboardingRole = (typeof AI_ONBOARDING_ROLES)[number]
 export const AI_MODEL_CAPABILITIES = ['tools', 'vision'] as const
 /** `default` leaves the effort to the provider; the rest follow the AI SDK reasoning levels. */
 export const THINKING_LEVELS = [
@@ -71,6 +78,7 @@ export type AIModelProfile = {
 
 export type AIModelAssignments = {
   design: AIModelProfileId
+  plan: AIModelRoleAssignment
   review: AIModelRoleAssignment
   fast: AIModelRoleAssignment
   vision: AIModelRoleAssignment

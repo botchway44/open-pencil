@@ -67,7 +67,7 @@ describe('role options with coding agents', () => {
         profile('model-acp-vision', 'acp:claude-code', ['tools', 'vision']),
         profile('model-pi', 'harness:pi', ['tools'])
       ],
-      assignments: { design: 'model-acp', review: null, fast: null, vision: null }
+      assignments: { design: 'model-acp', plan: null, review: null, fast: null, vision: null }
     })
   })
 

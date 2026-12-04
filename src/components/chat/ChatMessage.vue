@@ -14,6 +14,7 @@ import {
   reasoningDisplay as preferredReasoningDisplay,
   tokenUsageDisplay
 } from '@/app/ai/chat/preferences'
+import { planFromNotes } from '@/app/ai/chat/context'
 import { visibleUserMessageText } from '@/app/ai/chat/presentation'
 import { SUBAGENT_PART } from '@/app/ai/chat/subagents'
 import { groupMessageParts, type MessagePartGroup } from '@/app/ai/chat/tool-calls/display'
@@ -66,6 +67,15 @@ const assistantText = computed(() =>
     .filter(isTextUIPart)
     .map((part) => part.text)
     .join('')
+)
+/** What the planning model wrote for this request, shown under it so the person sees the plan. */
+const planText = computed(() =>
+  planFromNotes(
+    message.parts
+      .filter(isTextUIPart)
+      .map((p) => p.text)
+      .join('')
+  )
 )
 const userText = computed(
   () =>
@@ -259,6 +269,13 @@ function groupKey(group: MessagePartGroup): string {
             <icon-lucide-pencil class="size-3" />
           </IconButton>
         </div>
+        <ChatReasoning
+          v-if="planText && !editing"
+          :text="planText"
+          display="collapsed"
+          :thinking-label="ai.modelRolePlan"
+          :reasoning-label="ai.modelRolePlan"
+        />
         <div v-if="canRetry && !editing" class="flex justify-end">
           <AppButton
             size="xs"

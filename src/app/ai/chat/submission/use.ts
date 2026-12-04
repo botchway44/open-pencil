@@ -11,12 +11,13 @@ import {
   deleteMessageAttachments,
   setMessageAttachments
 } from '@/app/ai/attachment/presentation/store'
-import { appendSkillContext } from '@/app/ai/chat/context'
+import { appendPlan, appendSkillContext } from '@/app/ai/chat/context'
 import { setVisibleMessageText } from '@/app/ai/chat/presentation'
 import { commandsAsText } from '@/app/ai/chat/references/command'
 import { mentionedNodes } from '@/app/ai/chat/references/nodes'
 import { reportSubmissionError, type SubmissionErrorOptions } from '@/app/ai/chat/submission/errors'
 import { prepareSubmittedImages } from '@/app/ai/chat/submission/images'
+import { createPlanning, type Planner } from '@/app/ai/chat/submission/planning'
 import { chatToResend } from '@/app/ai/chat/submission/resend'
 import { sendText } from '@/app/ai/chat/submission/text'
 import type { ChatInstance, ChatSubmission } from '@/app/ai/chat/submission/types'
@@ -32,6 +33,7 @@ interface SubmissionOptions extends SubmissionErrorOptions {
   clearFailure: () => void
   getEditor: () => EditorStore
   prepare?: (chat: ChatInstance, text: string) => Promise<void> // e.g. compacting before `text`
+  plan?: Planner
 }
 
 export function useChatSubmission(options: SubmissionOptions) {
@@ -39,6 +41,7 @@ export function useChatSubmission(options: SubmissionOptions) {
   /** A message sent but not in the chat yet, shown while the chat connects or compacts first. */
   const sending = shallowRef<ChatSubmission | null>(null)
   let operationVersion = 0
+  const planning = createPlanning(options.plan)
 
   const undone = useUndoRecords(options)
   const { withTurn } = undone
@@ -145,13 +148,14 @@ export function useChatSubmission(options: SubmissionOptions) {
     try {
       // Read before the version check below, so a cancel or newer message meanwhile wins.
       const skill = await invokedSkill(submission.displayText)
+      const plan = await planning.plan(submission.modelText) // before the chat: a cancel is caught below
       const currentChat = await options.ensureChat()
       if (currentChat && version === operationVersion) options.chat.value = markRaw(currentChat)
       if (!currentChat || version !== operationVersion) {
         if (submission.images.length > 0) options.reportError(options.messages.value.requestFailed)
         return false
       }
-      const note = undone.note(submission.modelText, currentChat.messages)
+      const note = undone.note(appendPlan(submission.modelText, plan), currentChat.messages)
       const noted = { ...submission, modelText: appendSkillContext(note.text, skill) }
       await options.prepare?.(currentChat, noted.modelText)
       if (version !== operationVersion) return false
@@ -193,10 +197,13 @@ export function useChatSubmission(options: SubmissionOptions) {
     if (!currentChat || !last) return
     options.clearFailure()
     if (last.role === 'assistant') revertTurn(last.id)
+    await sendFlushed(currentChat, () => currentChat.regenerate({ messageId: last.id }))
+  }
+
+  /** Sends one request as a turn, then lets the history save what it changed. */
+  async function sendFlushed(currentChat: ChatInstance, send: () => Promise<void>): Promise<void> {
     try {
-      await withTurn(currentChat, () =>
-        currentChat.regenerate({ messageId: last.id }).catch(() => undefined)
-      )
+      await withTurn(currentChat, () => send().catch(() => undefined))
     } finally {
       await options.flush?.().catch(() => undefined)
     }
@@ -222,20 +229,17 @@ export function useChatSubmission(options: SubmissionOptions) {
       messageId,
       snapshotNodes(editor, messageId, mentionedNodes(editor.graph, trimmed))
     )
-    try {
-      await withTurn(currentChat, () =>
-        currentChat
-          .sendMessage({ messageId, text: appendSkillContext(note.text, skill) })
-          .catch(() => undefined)
-      )
-      undone.reported(currentChat, note.reports, messageId)
-    } finally {
-      await options.flush?.().catch(() => undefined)
-    }
+    await sendFlushed(currentChat, () =>
+      currentChat
+        .sendMessage({ messageId, text: appendSkillContext(note.text, skill) })
+        .catch(() => undefined)
+        .then(() => undone.reported(currentChat, note.reports, messageId))
+    )
   }
 
   function cancel(): void {
     operationVersion += 1
+    planning.cancel()
     isPreparingAttachments.value = false
     sending.value = null
   }

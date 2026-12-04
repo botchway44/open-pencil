@@ -108,6 +108,7 @@ describe('parseAIModelSettings', () => {
     )
     expect(parsed?.assignments).toEqual({
       design: 'model-a',
+      plan: null,
       review: 'model-b',
       fast: null,
       vision: null

@@ -1,6 +1,9 @@
 import { params } from '@nanostores/i18n'
 
+import { aiServerMessageDefaults } from '#vue/i18n/messages/ai-server'
+
 export const aiMessageDefaults = {
+  ...aiServerMessageDefaults,
   jumpToLatest: 'Jump to latest',
   chatSettings: 'Chat',
   notificationsHint: 'Sent only while OpenPencil is in the background or shows another document.',
@@ -205,10 +208,12 @@ export const aiMessageDefaults = {
   modelAssignments: 'Assignments',
   modelAssignmentsDescription: 'Choose which configured model handles each type of work.',
   modelRoleDesign: 'Design agent',
+  modelRolePlan: 'Plan',
   modelRoleReview: 'Review',
   modelRoleFast: 'Fast tasks',
   modelRoleVision: 'Vision',
   modelRoleDesignDescription: 'AI chat and canvas edits',
+  modelRolePlanDescription: 'A bigger model writes the plan; the Design model carries it out',
   modelRoleReviewDescription: 'Design reviews you ask for',
   modelRoleFastDescription: 'Chat titles and compaction summaries',
   modelRoleVisionDescription: 'Screenshots and image references',
@@ -555,6 +560,7 @@ export const aiMessageDefaults = {
   promptDesignReplaceWarning:
     'Without them the model may use its tools poorly. Reset brings them back.',
   promptReviewDescription: 'What the Review model is told for /review and Review this change.',
+  promptPlanDescription: 'What the Plan model is asked to write before the Design model starts.',
   promptTitle: 'Chat titles',
   promptTitleDescription: 'What the Fast tasks model is asked to name a conversation.',
   promptSummary: 'Compaction summaries',
@@ -568,6 +574,10 @@ export const aiMessageDefaults = {
   promptVariableEdit: 'Whether this reviews the agent’s own last change, not a whole design',
   promptVariableRequest: 'The conversation’s first request',
   promptVariableReply: 'The beginning of the first reply',
+  promptVariablePlanRequest: 'What the person asked for, as written',
+  promptVariablePlanDocument:
+    'The page, what is selected, and the layers at the top of the page, by name and kind',
+  promptVariablePlanMaxSteps: 'The most steps a plan may have',
   promptPreview: 'Preview with sample values',
   promptUnknownVariable: params('{name} is not a variable of this prompt, so it stays empty.'),
   promptErrors: 'This prompt has errors',

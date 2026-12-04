@@ -12,6 +12,7 @@ import {
   testProviderConnection,
   type ProviderConnectionTestFailureReason
 } from '@/app/ai/models/connection-test'
+import { LOCAL_SERVER_URL } from '@/app/ai/models/local/server'
 import type { OpenRouterKeyInfo } from '@/app/ai/providers/openrouter/key'
 import type { CredentialStatus } from '@/app/settings/credentials/types'
 
@@ -43,7 +44,9 @@ export type OnboardingAccount =
 /** Local servers with a well-known OpenAI-compatible address. */
 export const ONBOARDING_SERVER_PRESETS = [
   { id: 'ollama', name: 'Ollama', baseURL: 'http://localhost:11434/v1' },
-  { id: 'lmstudio', name: 'LM Studio', baseURL: 'http://localhost:1234/v1' }
+  { id: 'lmstudio', name: 'LM Studio', baseURL: 'http://localhost:1234/v1' },
+  { id: 'mlx', name: 'MLX', baseURL: 'http://localhost:8080/v1' },
+  { id: 'llamacpp', name: 'llama.cpp', baseURL: LOCAL_SERVER_URL }
 ] as const
 
 export type OnboardingServerPreset = (typeof ONBOARDING_SERVER_PRESETS)[number]['id'] | 'custom'

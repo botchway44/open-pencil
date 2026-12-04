@@ -6,6 +6,7 @@ mod files;
 mod fonts;
 mod icons;
 mod launch;
+mod local_models;
 mod menu;
 mod network;
 mod system;
@@ -87,9 +88,16 @@ pub fn run() {
         .manage(launch::PendingRooms::default())
         .manage(NativeMenuState(Mutex::new(NativeMenuInputs::default())))
         .manage(launch::PendingCloudLinks::default())
+        .manage(local_models::LocalServer::default())
+        .manage(local_models::download::Downloads::default())
         .invoke_handler(tauri::generate_handler![
             agents::lookup::agent_lookup,
             agents::lookup::agent_workspace,
+            local_models::local_models_list,
+            local_models::local_server_start,
+            local_models::local_server_stop,
+            local_models::download::local_model_download,
+            local_models::download::local_model_download_cancel,
             files::fig::compress_fig_canvas,
             network::oauth::chatgpt_oauth_listen,
             network::oauth::chatgpt_oauth_wait,
@@ -223,6 +231,7 @@ pub fn run() {
                 // The frontend asks about unsaved documents and exits when they agree.
                 let _ = _app.emit("menu-event", "quit");
             }
+            tauri::RunEvent::Exit => local_models::stop_on_exit(_app),
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Opened { urls } => {
                 let paths = urls

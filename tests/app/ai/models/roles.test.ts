@@ -68,6 +68,7 @@ function settingsFixture(): AIModelSettings {
       }
     ],
     assignments: {
+      plan: null,
       design: 'model-design',
       review: 'design',
       fast: 'model-fast',
